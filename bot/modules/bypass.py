@@ -1,3 +1,4 @@
+from asyncio import sleep
 from html import escape
 from re import search as re_search
 from urllib.parse import urlparse
@@ -93,6 +94,8 @@ async def bypass(_, message):
         LOGGER.exception("Unexpected /bypass command failure")
         text = "<b>Error:</b> <code>Could not resolve the direct link right now.</code>"
 
+    pages = text if isinstance(text, list) else [text]
+
     buttons = ButtonMaker()
     buttons.url_button("Developer", "https://t.me/TheZake", style=ButtonStyle.PRIMARY)
     buttons.url_button(
@@ -102,10 +105,17 @@ async def bypass(_, message):
     )
     markup = buttons.build_menu(2)
 
-    if waiting and not isinstance(waiting, str):
-        result = await edit_message(waiting, text, markup)
-        if result and not isinstance(result, str):
-            return result
+    sent = None
+    for index, page in enumerate(pages):
+        reply_markup = markup if index == len(pages) - 1 else None
+        sent = None
+        if index == 0 and waiting and not isinstance(waiting, str):
+            sent = await edit_message(waiting, page, reply_markup)
+            if isinstance(sent, str):
+                sent = None
+        if not sent:
+            sent = await send_message(message, page, reply_markup)
+        if index < len(pages) - 1:
+            await sleep(0.5)
 
-    return await send_message(message, text, markup)
-        
+    return sent
