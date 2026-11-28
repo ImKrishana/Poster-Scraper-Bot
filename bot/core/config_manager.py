@@ -30,6 +30,7 @@ class Config:
     IMDB_TEMPLATE = ""
     POSTER_API_URL = "https://thezakeapi.vercel.app"
     POSTER_API_TOKEN = "thezake"
+    BYPASS_API = "https://thezake.vercel.app"
 
     AUTHOR_NAME = "TheZake"
     AUTHOR_URL = "https://t.me/TheZake"
