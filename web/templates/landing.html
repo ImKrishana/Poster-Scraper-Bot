@@ -2,315 +2,243 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Poster Scraper Bot</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<meta name="description" content="A Telegram bot for OTT posters, streaming availability, direct links, TMDB, IMDb and AniList.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;700;900&display=swap');
+:root{
+  --paper:#e9eff5;
+  --ink:#10203a;
+  --muted:#52627c;
+  --line:#c5d2e0;
+  --blue:#2a9fe0;
+  --blue-deep:#1573b5;
+  --bubble-in:#ffffff;
+  --bubble-out:#d6f0c8;
+  --chat:#cfdde9;
+  --code:#ecf3fa;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --paper:#0f1a2b;
+    --ink:#e6eefb;
+    --muted:#93a4bf;
+    --line:#26364f;
+    --blue:#4db5f0;
+    --blue-deep:#7cc9f6;
+    --bubble-in:#1b2b45;
+    --bubble-out:#24476a;
+    --chat:#0a1322;
+    --code:#16243a;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--paper);color:var(--ink);
+  font-family:"Bricolage Grotesque",system-ui,sans-serif;
+  font-size:1.0625rem;line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:inherit}
+a:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:4px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.wrap{max-width:1120px;margin:0 auto;padding:0 1.5rem}
 
-:root {
-  --bg: #03050d;
-  --accent1: #7b2fff;
-  --accent2: #00e5ff;
-  --accent3: #ff2d78;
-  --border: rgba(123,47,255,0.3);
-  --text: #e0e0ff;
-}
+header.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:1.4rem 0}
+.brand{font-weight:800;font-size:1.1rem;text-decoration:none;letter-spacing:-.01em}
+.brand b{color:var(--blue-deep)}
+nav.links{display:flex;justify-content:flex-end;gap:1.4rem;font-weight:500;font-size:.95rem}
+nav.links a{text-decoration:none;color:var(--muted)}
+nav.links a:hover{color:var(--ink)}
 
-* { margin:0; padding:0; box-sizing:border-box; }
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:3.5rem;align-items:start;padding:3rem 0 4.5rem}
+h1{
+  font-size:clamp(2.6rem,5.6vw,4.6rem);line-height:1.02;
+  font-weight:800;letter-spacing:-.035em;max-width:11ch;
+}
+.intro-col{position:sticky;top:2rem}
+.lede{max-width:34rem;color:var(--ink);font-size:clamp(1.35rem,2.6vw,1.9rem);font-weight:500;line-height:1.3;letter-spacing:-.015em}
+.cta{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:2rem}
+.btn{
+  display:inline-block;padding:.8rem 1.35rem;border-radius:999px;
+  font-weight:700;text-decoration:none;border:2px solid var(--ink);
+}
+.btn.fill{background:var(--ink);color:var(--paper)}
+.btn.fill:hover{background:var(--blue-deep);border-color:var(--blue-deep)}
+.btn.line:hover{background:var(--ink);color:var(--paper)}
 
-body {
-  font-family: 'Rajdhani', sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  min-height: 100vh;
-  overflow-x: hidden;
+.chat{
+  background:var(--chat);border:2px solid var(--ink);border-radius:22px;
+  padding:1.1rem 1rem 1.3rem;box-shadow:8px 8px 0 var(--ink);
 }
+.chat-head{
+  display:flex;align-items:center;gap:.7rem;padding:0 .3rem .9rem;
+  border-bottom:1px solid var(--line);margin-bottom:1rem;
+}
+.chat-head i{
+  width:2.4rem;height:2.4rem;border-radius:50%;background:var(--blue);
+  display:grid;place-items:center;color:#fff;font-style:normal;font-weight:800;
+}
+.chat-head strong{display:block;line-height:1.2}
+.chat-head small{color:var(--muted)}
+.msg{
+  max-width:88%;padding:.6rem .85rem;border-radius:16px;margin-bottom:.7rem;
+  font-size:.92rem;line-height:1.45;word-break:break-word;
+  opacity:0;transform:translateY(8px);
+  animation:pop .45s ease forwards;
+}
+.msg.out{margin-left:auto;background:var(--bubble-out);border-bottom-right-radius:4px}
+.msg.in{background:var(--bubble-in);border-bottom-left-radius:4px}
+.msg code{font-family:"JetBrains Mono",monospace;font-size:.82rem;font-weight:700}
+.msg u{color:var(--blue-deep);text-decoration:underline}
+.msg .sec{display:block;margin-top:.45rem;font-weight:700}
+.m1{animation-delay:0.30s}.m2{animation-delay:0.75s}.m3{animation-delay:1.20s}.m4{animation-delay:1.65s}.m5{animation-delay:2.10s}.m6{animation-delay:2.55s}.m7{animation-delay:3.00s}.m8{animation-delay:3.45s}.m9{animation-delay:3.90s}.m10{animation-delay:4.35s}.m11{animation-delay:4.80s}.m12{animation-delay:5.25s}.m13{animation-delay:5.70s}.m14{animation-delay:6.15s}
+.msg .cl{display:block;margin-top:.5rem}
+.reply{
+  border-left:3px solid var(--blue);background:rgba(42,159,224,.14);
+  border-radius:4px 8px 8px 4px;padding:.2rem .55rem;margin-bottom:.45rem;
+  font-size:.78rem;line-height:1.3;
+}
+.reply b{display:block;color:var(--blue-deep)}
+.reply span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:"JetBrains Mono",monospace;font-size:.72rem;opacity:.85}
+.msg-wrap{max-width:88%;margin-bottom:.7rem;opacity:0;transform:translateY(8px);animation:pop .45s ease forwards}
+.msg-wrap .msg{opacity:1;transform:none;animation:none;max-width:100%;margin-bottom:.3rem}
+.kb{display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem}
+.kb span{
+  background:rgba(16,32,58,.14);color:var(--ink);border-radius:8px;
+  padding:.55rem .25rem;font-size:.74rem;font-weight:700;text-align:center;line-height:1.2;
+}
+.kb .cancel{grid-column:1/-1;background:#a43b40;color:#fff;border-radius:12px;padding:.7rem;font-size:.85rem}
+@media (prefers-color-scheme:dark){.kb span{background:rgba(255,255,255,.1)}.kb .cancel{background:#a43b40}}
+.chat-body{max-height:min(72vh,40rem);overflow-y:auto;padding-right:.3rem;scrollbar-width:thin}
+@keyframes pop{to{opacity:1;transform:none}}
 
-body::before {
-  content:'';
-  position:fixed; inset:0;
-  background-image:
-    linear-gradient(rgba(123,47,255,0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(123,47,255,0.07) 1px, transparent 1px);
-  background-size: 40px 40px;
-  z-index:0;
-  pointer-events:none;
-}
+section{padding:4rem 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(1.8rem,3.4vw,2.6rem);line-height:1.1;letter-spacing:-.025em;font-weight:800}
+.intro{margin-top:.8rem;color:var(--muted);max-width:36rem}
 
-.orb {
-  position:fixed; border-radius:50%;
-  filter:blur(80px); opacity:.25; z-index:0; pointer-events:none;
-  animation: drift 10s ease-in-out infinite alternate;
+h3.plat{margin-top:2.4rem;font-size:1.2rem;font-weight:700;letter-spacing:-.01em}
+h3.plat span{margin-left:.5rem;font-size:.92rem;font-weight:500;color:var(--muted)}
+.hosts{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
+.hosts span{
+  border:1.5px solid var(--ink);border-radius:999px;padding:.25rem .85rem;
+  font-weight:500;font-size:.95rem;
 }
-.orb1 { width:420px;height:420px; background:var(--accent1); top:-100px;left:-100px; }
-.orb2 { width:350px;height:350px; background:var(--accent2); bottom:-80px;right:-80px; animation-delay:-4s; }
-.orb3 { width:280px;height:280px; background:var(--accent3); top:40%;left:50%; transform:translate(-50%,-50%); animation-delay:-7s; }
+.hosts .more{border-style:dashed;color:var(--muted);border-color:var(--muted)}
 
-@keyframes drift {
-  from { transform: translate(0,0); }
-  to   { transform: translate(30px,30px); }
-}
+footer{border-top:2px solid var(--ink);padding:2.2rem 0 3rem}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem 2rem}
+footer p{color:var(--muted);font-size:.95rem}
+footer .row{display:flex;gap:1.4rem;font-weight:700}
+footer .row a{text-decoration:underline;text-underline-offset:4px}
 
-.wrap {
-  position:relative; z-index:1;
-  display:flex; flex-direction:column; align-items:center;
-  justify-content:center; min-height:100vh; padding:2rem 1rem;
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr;gap:2.5rem;padding-top:1.5rem}
+  h1{max-width:14ch}
+  .intro-col{position:static}
+  nav.links{display:none}
+  .chat{box-shadow:5px 5px 0 var(--ink)}
 }
-
-.card {
-  background: rgba(10,8,30,0.75);
-  border:1px solid var(--border);
-  border-radius:20px;
-  padding:3rem 3.5rem;
-  max-width:720px; width:100%;
-  backdrop-filter:blur(24px);
-  box-shadow: 0 0 60px rgba(123,47,255,0.15), 0 0 0 1px rgba(255,255,255,0.04) inset;
-  animation: fadeUp .8s ease both;
-  text-align:center;
-}
-
-@keyframes fadeUp {
-  from { opacity:0; transform:translateY(30px); }
-  to   { opacity:1; transform:translateY(0); }
-}
-
-.avatar-wrap {
-  position:relative; width:120px; height:120px; margin:0 auto 1.5rem;
-}
-.avatar-ring {
-  position:absolute; inset:-6px; border-radius:50%;
-  background: conic-gradient(var(--accent1), var(--accent2), var(--accent3), var(--accent1));
-  animation: spin 4s linear infinite;
-}
-@keyframes spin { to { transform:rotate(360deg); } }
-.avatar-ring::after {
-  content:''; position:absolute; inset:3px;
-  border-radius:50%; background:var(--bg);
-}
-.avatar-placeholder {
-  position:relative; z-index:1;
-  width:100%; height:100%; border-radius:50%;
-  background:linear-gradient(135deg,var(--accent1),var(--accent3));
-  display:flex; align-items:center; justify-content:center;
-  font-family:'Orbitron',sans-serif; font-size:1.7rem; font-weight:900;
-  color:#fff;
-}
-.avatar-placeholder i { font-size:2.2rem; }
-
-.badge {
-  display:inline-flex; align-items:center; gap:.4rem;
-  background:rgba(123,47,255,0.15);
-  border:1px solid rgba(123,47,255,0.4);
-  border-radius:20px; padding:.25rem .9rem;
-  font-size:.8rem; letter-spacing:2px; text-transform:uppercase;
-  color:var(--accent2); margin-bottom:1rem;
-}
-.badge i { font-size:.7rem; }
-
-h1 {
-  font-family:'Orbitron',sans-serif;
-  font-size:2.5rem; font-weight:900; letter-spacing:2px;
-  background:linear-gradient(90deg, var(--accent1), var(--accent2), var(--accent3));
-  -webkit-background-clip:text; background-clip:text; color:transparent;
-  margin-bottom:.5rem;
-}
-
-.subtitle {
-  font-size:1.05rem; opacity:.7; margin-bottom:.4rem; letter-spacing:.5px;
-}
-
-.desc {
-  font-size:1rem; opacity:.55; margin-bottom:2.2rem;
-  line-height:1.7; max-width:500px; margin-inline:auto;
-}
-
-.divider {
-  height:1px; width:100%;
-  background:linear-gradient(90deg, transparent, var(--accent1), var(--accent2), transparent);
-  margin-bottom:2rem; opacity:.4;
-}
-
-.platforms {
-  display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem;
-  margin-bottom:2rem;
-}
-.chip {
-  font-size:.75rem; letter-spacing:.5px; text-transform:uppercase;
-  padding:.3rem .8rem; border-radius:20px;
-  background:rgba(0,229,255,0.06);
-  border:1px solid rgba(0,229,255,0.2);
-  color:var(--accent2); opacity:.85;
-}
-.chip.more {
-  background:rgba(255,45,120,0.08);
-  border-color:rgba(255,45,120,0.25);
-  color:var(--accent3);
-}
-
-.btns {
-  display:grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap:.9rem; margin-bottom:2rem;
-}
-
-.btn {
-  display:flex; flex-direction:column; align-items:center; justify-content:center;
-  gap:.4rem; padding:1rem .8rem;
-  border-radius:12px; text-decoration:none;
-  font-family:'Rajdhani',sans-serif; font-weight:600; font-size:.9rem;
-  letter-spacing:1px; text-transform:uppercase;
-  border:1px solid transparent;
-  transition:all .3s ease; position:relative; overflow:hidden;
-}
-.btn i { font-size:1.4rem; }
-.btn::before {
-  content:''; position:absolute; inset:0;
-  background:linear-gradient(135deg,rgba(255,255,255,0.06),transparent);
-  opacity:0; transition:.3s;
-}
-.btn:hover::before { opacity:1; }
-.btn:hover { transform:translateY(-4px); }
-
-.btn-tg {
-  background:rgba(0,136,204,0.1);
-  border-color:rgba(0,136,204,0.35);
-  color:#29b6f6;
-}
-.btn-tg:hover { box-shadow:0 8px 30px rgba(0,136,204,0.3); border-color:#29b6f6; }
-
-.btn-gh {
-  background:rgba(255,255,255,0.05);
-  border-color:rgba(255,255,255,0.15);
-  color:#e0e0e0;
-}
-.btn-gh:hover { box-shadow:0 8px 30px rgba(255,255,255,0.1); border-color:#e0e0e0; }
-
-.btn-sup {
-  background:rgba(0,229,255,0.08);
-  border-color:rgba(0,229,255,0.25);
-  color:var(--accent2);
-}
-.btn-sup:hover { box-shadow:0 8px 30px rgba(0,229,255,0.2); border-color:var(--accent2); }
-
-.usage {
-  background:rgba(123,47,255,0.06);
-  border:1px solid rgba(123,47,255,0.15);
-  border-radius:12px; padding:1rem 1.2rem;
-  margin-bottom:2rem; text-align:left;
-  font-size:.9rem;
-}
-.usage code {
-  color:var(--accent2); font-family:monospace;
-}
-.usage .label {
-  font-size:.7rem; text-transform:uppercase; letter-spacing:1.5px;
-  opacity:.5; margin-bottom:.4rem;
-}
-
-.stats {
-  display:flex; justify-content:center; gap:2.5rem;
-  background:rgba(123,47,255,0.06);
-  border:1px solid rgba(123,47,255,0.15);
-  border-radius:12px; padding:1rem;
-  margin-bottom:2rem;
-}
-.stat { text-align:center; }
-.stat-num {
-  font-family:'Orbitron',sans-serif; font-size:1.3rem; font-weight:700;
-  background:linear-gradient(90deg,var(--accent1),var(--accent2));
-  -webkit-background-clip:text; background-clip:text; color:transparent;
-}
-.stat-label { font-size:.75rem; opacity:.5; text-transform:uppercase; letter-spacing:1px; }
-
-.footer { font-size:.8rem; opacity:.35; letter-spacing:1px; }
-.footer span { color:var(--accent3); }
-
-.live { display:inline-flex; align-items:center; gap:.4rem; }
-.dot {
-  width:7px; height:7px; border-radius:50%;
-  background:#00e676; animation: pulse 1.5s ease infinite;
-}
-@keyframes pulse {
-  0%,100%{ box-shadow:0 0 0 0 rgba(0,230,118,.6); }
-  50%{ box-shadow:0 0 0 6px rgba(0,230,118,0); }
-}
-
-@media(max-width:560px){
-  .card { padding:2rem 1.5rem; }
-  h1 { font-size:2rem; }
-  .btns { grid-template-columns:1fr 1fr; }
-  .btns .btn:last-child { grid-column:1/-1; }
-  .stats { gap:1.5rem; }
+@media (prefers-reduced-motion:reduce){
+  .msg,.msg-wrap{animation:none;opacity:1;transform:none}
+  html{scroll-behavior:auto}
 }
 </style>
 </head>
 <body>
-<div class="orb orb1"></div>
-<div class="orb orb2"></div>
-<div class="orb orb3"></div>
-
 <div class="wrap">
-  <div class="card">
-    <div class="avatar-wrap">
-      <div class="avatar-ring"></div>
-      <div class="avatar-placeholder"><i class="fas fa-image"></i></div>
-    </div>
+  <header class="top">
+    <span aria-hidden="true"></span>
+    <a class="brand" href="#">Poster Scraper <b>Bot</b></a>
+    <nav class="links" aria-label="Main">
+      <a href="#platforms">Platforms</a>
+      <a href="https://github.com/ImKrishana/Poster-Scraper-Bot">GitHub</a>
+    </nav>
+  </header>
 
-    <div class="badge"><i class="fas fa-circle-dot"></i> <span class="live"><span class="dot"></span> Active</span></div>
-
-    <h1>Poster Scraper Bot</h1>
-    <p class="subtitle">Grab OTT posters, covers &amp; backdrops <span style="color:var(--accent2);font-weight:700;">instantly</span></p>
-    <p class="desc">Send a title link from any supported streaming platform and get back high‑res posters, landscapes, logos and thumbnails in seconds.</p>
-
-    <div class="divider"></div>
-
-    <div class="platforms">
-      <span class="chip">Netflix</span>
-      <span class="chip">Prime Video</span>
-      <span class="chip">Apple TV+</span>
-      <span class="chip">ZEE5</span>
-      <span class="chip">SonyLIV</span>
-      <span class="chip">Hulu</span>
-      <span class="chip">Crunchyroll</span>
-      <span class="chip">MX Player</span>
-      <span class="chip more">+30 more</span>
-    </div>
-
-    <div class="usage">
-      <div class="label">Usage</div>
-      <code>/poster https://example.com/title-url</code>
-    </div>
-
-    <div class="btns">
-      <a href="https://t.me/LeechBots" class="btn btn-tg" target="_blank">
-        <i class="fab fa-telegram-plane"></i> Channel
-      </a>
-      <a href="https://t.me/NxTalks" class="btn btn-sup" target="_blank">
-        <i class="fas fa-headset"></i> Support
-      </a>
-      <a href="https://github.com/ImKrishana/Poster-Scraper-Bot" class="btn btn-gh" target="_blank">
-        <i class="fab fa-github"></i> GitHub
-      </a>
-    </div>
-
-    <div class="stats">
-      <div class="stat">
-        <div class="stat-num">40+</div>
-        <div class="stat-label">Platforms</div>
+  <main>
+    <div class="hero">
+      <div class="intro-col">
+        <p class="lede">Powerful Telegram bot that fetches posters from TMDB, IMDb, AniList, and multiple OTT platforms, and bypasses direct links from cloud sites.</p>
+        <div class="cta">
+          <a class="btn fill" href="https://t.me/LeechBots">Join the channel</a>
+          <a class="btn line" href="https://t.me/NxTalks">Get support</a>
+        </div>
       </div>
-      <div class="stat">
-        <div class="stat-num">Fast</div>
-        <div class="stat-label">Response</div>
-      </div>
-      <div class="stat">
-        <div class="stat-num">Free</div>
-        <div class="stat-label">To Use</div>
+
+      <div class="chat" aria-label="Example conversation">
+        <div class="chat-head">
+          <i aria-hidden="true">P</i>
+          <div><strong>Poster Scraper Bot</strong><small>bot</small></div>
+        </div>
+        <div class="chat-body">
+          <div class="msg out m1"><code>/ott https://www.netflix.com/title/28630857</code></div>
+          <div class="msg in m2"><div class="reply"><b>You</b><span>/ott https://www.netflix.com/title/28630857</span></div><b>✺ Source:</b> nf<br><b>Title:</b> Princess Mononoke<span class="sec">⧉ Posters:</span>• Landscape: <u>Click Here</u><br>• Hindi Landscape: <u>Click Here</u><br>• Cover: <u>Click Here</u><br>• Logo: <u>Click Here</u><span class="sec">✺ Original URL: <u>Click Here</u></span></div>
+          <div class="msg out m3"><code>/bypass https://hdhu4u.com/spider-man-no-way-home</code></div>
+          <div class="msg in m4"><div class="reply"><b>You</b><span>/bypass https://hdhu4u.com/spider-man-no-way-home</span></div><b>Name :</b> Spider Man No Way Home (2026) (Hindi + English) Dual Audio Hollywood Movie HD ESub »<span class="sec">• Direct Link •</span>• Download 370Mb {480p-HEVC} · Cloud Direct - (369.09 MB) ➙ <u>CLICK HERE</u><br>• Download 370Mb {480p-HEVC} · Direct Download (10Gbps) - (369.09 MB) ➙ <u>CLICK HERE</u><br>• Download 370Mb {480p-HEVC} · Download - GoFile.io ➙ <u>CLICK HERE</u><br>• Download 370Mb {480p-HEVC} · Telegram File ➙ <u>CLICK HERE</u></div>
+          <div class="msg out m5"><code>/search KGF</code></div>
+          <div class="msg in m6"><div class="reply"><b>You</b><span>/search KGF</span></div><b>✺ Search:</b> kgf<br><b>✺ Region:</b> IN<br><b>✺ Results:</b> 3<span class="sec">▣ K.G.F: Chapter 1 (2018)</span>◈ Stream:<br>• Amazon Prime Video: <u>Watch Here</u><br>• Amazon Prime Video with Ads: <u>Watch Here</u><br>❖ Rent:<br>• Amazon Video: <u>Watch Here</u><span class="sec">▣ K.G.F: Chapter 2 (2022)</span>◈ Stream:<br>• Amazon Prime Video: <u>Watch Here</u><br>• Amazon Prime Video with Ads: <u>Watch Here</u><br>❖ Rent:<br>• Amazon Video: <u>Watch Here</u><span class="sec">▣ Uncut Gems (2019)</span>◈ Stream:<br>• Netflix: <u>Watch Here</u><span class="sec">Data by JustWatch | Bot By ➤ @TheZake</span></div>
+          <div class="msg out m7"><code>/anime Attack on Titan</code></div>
+          <div class="msg in m8"><div class="reply"><b>You</b><span>/anime Attack on Titan</span></div><b>Shingeki no Kyojin(進撃の巨人)</b><br>Format: Tv<br>Status: Finished<br>Start Date: April 7, 2013<br>End Date: September 28, 2013<br>Season: Spring 2013<br>Country: 🇯🇵 #Japan<br>Episodes: 25<br>Duration: 24m<br>Average Score: 85%<br>Genres: 👊 #Action, 🎭 #Drama, 🌗 #Fantasy, 🔮 #Mystery<br>Hashtag: N/A<br>Studios: WIT STUDIO, Pony Canyon, Kodansha, Production I.G, Dentsu, Pony Canyon Enterprise, Mainichi Broadcasting System<span class="sec">Description: Several hundred years ago, humans were nearly exterminated by titans. Titans are typically several stories tall, seem to have no intelligence, devour human beings and, worst of all, seem to do it for the pleasure rather than as a food source...</span></div>
+          <div class="msg out m9"><code>/poster Avatar 2025</code></div>
+          <div class="msg in m10"><div class="reply"><b>You</b><span>/poster Avatar 2025</span></div><b>🎬 Avatar: Fire and Ash (2025)</b><br>📺 Type: MOVIE<br>• Landscape:<br>&nbsp;1. <u>Click Here</u><br>• Logos:<br>&nbsp;1. <u>Click Here</u><br>• Posters:<br>&nbsp;1. <u>Click Here</u><br>Bot By ➤ @TheZake</div>
+          <div class="msg out m11"><code>/character Satoru Gojo</code></div>
+          <div class="msg in m12"><div class="reply"><b>You</b><span>/character Satoru Gojo</span></div><b>Satoru Gojou (五条悟)</b><br>Occupation: Jujutsu Sorcerer, Teacher<br>Affiliation: Tokyo Metropolitan Curse Technical College, Gojou Family<br>Grade: Special Grade Sorcerer<br>Cursed Technique: Six Eyes, Limitless<span class="sec">Satoru Gojou is one of the main protagonists of the Jujutsu Kaisen series. He is a special-grade jujutsu sorcerer and is widely recognized as the strongest in the world. Satoru is the pride of the Gojou Family, the first person to inherit both the Limitless and the Six Eyes in four hundred years...</span></div>
+          <div class="msg out m13"><code>/overlap poster_url.com logo_url.com 50%</code></div>
+          <div class="msg-wrap m14">
+            <div class="msg in"><div class="reply"><b>You</b><span>/overlap poster_url.com logo_url.com 50%</span></div><b>🥂 Overlay:</b> None | <b>Scale:</b> 50%</div>
+            <div class="kb" aria-label="Position buttons"><span>↖️ Top Left</span><span>🔼 Top</span><span>↗️ Top Right</span><span>◀️ Middle Left</span><span>🎯 Center</span><span>▶️ Middle Right</span><span>↙️ Bottom Left</span><span>🔽 Bottom</span><span>↘️ Bottom Right</span><span class="cancel">Cancel</span></div>
+          </div>
+        </div>
       </div>
     </div>
 
-    <p class="footer">&copy; 2025 <span>Poster Scraper Bot</span> · Bot by @TheZake</p>
-  </div>
+    <section id="platforms">
+      <h2>Supported platforms</h2>
+
+      <h3 class="plat">Poster platforms</h3>
+      <div class="hosts" aria-label="Supported poster platforms">
+        <span>AAO NXT</span><span>Addatimes</span><span>Aha Video</span><span>Airtel Xstream</span>
+        <span>Prime Video</span><span>Apple TV+</span><span>Atrangii</span><span>BookMyShow</span>
+        <span>Chaupal</span><span>Crunchyroll</span><span>Dangal Play</span><span>Eros Now</span>
+        <span>Hoichoi</span><span>Hulu</span><span>Hungama</span><span>iQIYI</span>
+        <span>JioHotstar</span><span>JOJO</span><span>Lionsgate Play</span><span>MUBI</span>
+        <span>MX Player</span><span>Netflix</span><span>Playflix</span><span>Plex TV</span>
+        <span>Saina Play</span><span>ShemarooMe</span><span>SonyLIV</span><span>Sun NXT</span>
+        <span>Tata Play</span><span>TicketNew</span><span>Tubi</span><span>Ultra</span>
+        <span>Ultra Jhakaas</span><span>Viki</span><span>Viu</span><span>Vivamax</span>
+        <span>WeTV</span><span>Youku</span><span>YouTube</span><span>ZEE5</span>
+        <span>Dailymotion</span><span>Vi Movies &amp; TV</span><span class="more">and more</span>
+      </div>
+
+      <h3 class="plat">Bypass hosts</h3>
+      <div class="hosts" aria-label="Supported bypass hosts">
+        <span>AniAbyss</span><span>Area51</span><span>Bhojpurisex</span><span>DesiLeaks</span>
+        <span>Desimms</span><span>DropMMS</span><span>ExtraFlix</span><span>FilmSoo</span>
+        <span>FireStream</span><span>FPHD</span><span>GDFlix</span><span>GoFile</span>
+        <span>HDHub4U</span><span>HDHubAll</span><span>Hdmovie2R</span><span>MLHBD</span>
+        <span>Pixeldrain</span><span>Pornhat</span><span>PornMZ</span><span>SkyMoviesHD</span>
+        <span>SpeedPorn</span><span>StreamTape</span><span>TamilMV</span><span>Transfer.it</span>
+        <span>UiiuMovie</span><span>Vidara</span><span>WatchHentai</span><span>XNXX</span>
+        <span>XVideos</span><span class="more">and more</span>
+      </div>
+    </section>
+  </main>
 </div>
+
+<footer>
+  <div class="wrap">
+    <p>Bot by <a href="https://t.me/TheZake">@TheZake</a></p>
+    <div class="row">
+      <a href="https://t.me/LeechBots">Channel</a>
+      <a href="https://t.me/NxTalks">Support</a>
+      <a href="https://github.com/ImKrishana/Poster-Scraper-Bot">Source code</a>
+    </div>
+  </div>
+</footer>
 </body>
-  </html>
+</html>

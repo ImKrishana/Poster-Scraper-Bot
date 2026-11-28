@@ -1,5 +1,5 @@
-aioshutil
 aiofiles
+aioshutil
 apscheduler
 cloudscraper
 fastapi
@@ -11,11 +11,14 @@ jinja2
 lxml
 markdown
 motor
+niquests
+Pillow
 psutil
 pymongo
+pycountry
 python-dotenv
 pytz
-pycountry
+simple-justwatch-python-api
 telegraph
 tenacity
 tgcrypto
