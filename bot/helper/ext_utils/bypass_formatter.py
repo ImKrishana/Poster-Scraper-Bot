@@ -1,6 +1,6 @@
 from html import escape
 
-MAX_LEN = 3900
+MAX_LEN = 3800
 MAX_MEDIA = 8
 STREAM_KINDS = {"stream"}
 MAGNET_KINDS = {"magnet"}
@@ -58,7 +58,6 @@ def _link_line(resource):
     url = _resource_url(resource)
     if url.startswith(("http://", "https://")):
         return f'• {label} ➙ <a href="{escape(url, quote=True)}">CLICK HERE</a>'
-    # magnet: and other non-http schemes are not valid Telegram link targets
     return f"• {label} ➙ <code>{escape(url)}</code>"
 
 
@@ -107,53 +106,71 @@ def _media_lines(media):
         url = escape(_resource_url(resource), quote=True)
         lines.append(f'{index}. <a href="{url}">Click Here</a>')
     if len(media) > MAX_MEDIA:
-        lines.append(f"<i>+{len(media) - MAX_MEDIA} more</i>")
+        lines.append(f"<i>+{len(media) - MAX_MEDIA} more images</i>")
     return lines
 
 
-def format_bypass_result(data: dict, url: str) -> str:
+def _pack(blocks):
+    """Pack line-blocks into pages <= MAX_LEN. Blocks stay together when possible;
+    a block bigger than a page is split line by line (every line is self-contained HTML)."""
+    pages = []
+    current = []
+    size = 0
+
+    def flush():
+        nonlocal current, size
+        if current:
+            pages.append("\n".join(current).strip("\n"))
+        current, size = [], 0
+
+    for block in blocks:
+        block_len = sum(len(line) + 1 for line in block) + 1
+        if block_len <= MAX_LEN:
+            if size + block_len > MAX_LEN:
+                flush()
+            if current:
+                current.append("")
+            current.extend(block)
+            size += block_len
+            continue
+        # oversized block: split by lines
+        flush()
+        for line in block:
+            if size + len(line) + 1 > MAX_LEN:
+                flush()
+            current.append(line)
+            size += len(line) + 1
+    flush()
+    return pages
+
+
+def format_bypass_result(data: dict, url: str) -> list[str]:
     if data.get("success") is False:
         error = _text(data.get("error")) or "Could not resolve this link."
-        return f"<b>Error:</b> <code>{escape(error)}</code>"
+        return [f"<b>Error:</b> <code>{escape(error)}</code>"]
 
     payload = data.get("data") if isinstance(data.get("data"), dict) else {}
     title = _text(payload.get("title"))
-    items = _items(payload)
 
-    footer = "\n".join(
-        ["", "<b>⚜ Original URL</b>", f'<a href="{escape(url, quote=True)}">Click Here</a>']
-    )
-    media_text = "\n".join(_media_lines(_media(payload)))
-    budget = MAX_LEN - len(footer) - len(media_text) - 80
+    blocks = [
+        _item_lines(item, title, index)
+        for index, item in enumerate(_items(payload), 1)
+    ]
 
-    blocks = []
-    used = 0
-    hidden = 0
-    for index, item in enumerate(items, 1):
-        lines = _item_lines(item, title, index)
-        size = len("\n".join(lines)) + 2
-        if used + size > budget:
-            if not blocks:
-                # first item alone is too big: keep as many lines as fit
-                kept, total = [], 0
-                for line in lines:
-                    if total + len(line) + 1 > budget:
-                        break
-                    kept.append(line)
-                    total += len(line) + 1
-                blocks.append("\n".join(kept))
-                hidden += 0
-            else:
-                hidden = len(items) - index + 1
-                break
-        else:
-            blocks.append("\n".join(lines))
-            used += size
-
+    media = _media_lines(_media(payload))
+    if media:
+        blocks.append(media[1:] if len(media) > 1 else media)  # drop leading blank
     if not blocks:
-        blocks.append(f"<b>Name :</b> {escape(title)}" if title else "<code>No links found.</code>")
+        blocks.append(
+            [f"<b>Name :</b> {escape(title)}"] if title else ["<code>No links found.</code>"]
+        )
 
-    text = "\n\n".join(blocks)
-    if hidden:
-        text += f"\n\n<i>+{hidden} more item(s) not shown (message limit).</i>"
-    return text + media_text + footer
+    blocks.append(
+        ["<b>⚜ Original URL</b>", f'<a href="{escape(url, quote=True)}">Click Here</a>']
+    )
+
+    pages = _pack(blocks)
+    if len(pages) > 1:
+        total = len(pages)
+        pages = [f"<i>Part {i}/{total}</i>\n\n{page}" for i, page in enumerate(pages, 1)]
+    return pages
