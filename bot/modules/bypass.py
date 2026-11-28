@@ -53,7 +53,7 @@ async def bypass(_, message):
             "<b>Invalid URL.</b> Send a complete http(s) link.",
         )
 
-        api_url = (Config.BYPASS_API or "").strip().rstrip("/")
+    api_url = (Config.BYPASS_API or "").strip().rstrip("/")
     if not api_url:
         LOGGER.error("BYPASS_API is not configured")
         return await send_message(
@@ -108,3 +108,4 @@ async def bypass(_, message):
             return result
 
     return await send_message(message, text, markup)
+        
