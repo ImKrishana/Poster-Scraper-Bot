@@ -11,7 +11,7 @@ from ..core.config_manager import Config
 from ..helper.ext_utils.bot_utils import new_task
 from ..helper.ext_utils.bypass_formatter import format_bypass_result
 from ..helper.telegram_helper.button_build import ButtonMaker
-from ..helper.telegram_helper.message_utils import edit_message, send_message
+from ..helper.telegram_helper.message_utils import send_message
 
 
 def extract_url_from_text(text: str) -> str | None:
@@ -27,6 +27,15 @@ def api_error_detail(response) -> str | None:
     except Exception:
         return None
     return detail if isinstance(detail, str) and detail.strip() else None
+
+
+async def remove_message(message):
+    if not message or isinstance(message, str):
+        return
+    try:
+        await message.delete()
+    except Exception as error:
+        LOGGER.warning("Could not delete waiting message: %s", error)
 
 
 @new_task
@@ -105,16 +114,12 @@ async def bypass(_, message):
     )
     markup = buttons.build_menu(2)
 
+    await remove_message(waiting)
+
     sent = None
     for index, page in enumerate(pages):
         reply_markup = markup if index == len(pages) - 1 else None
-        sent = None
-        if index == 0 and waiting and not isinstance(waiting, str):
-            sent = await edit_message(waiting, page, reply_markup)
-            if isinstance(sent, str):
-                sent = None
-        if not sent:
-            sent = await send_message(message, page, reply_markup)
+        sent = await send_message(message, page, reply_markup)
         if index < len(pages) - 1:
             await sleep(0.5)
 
