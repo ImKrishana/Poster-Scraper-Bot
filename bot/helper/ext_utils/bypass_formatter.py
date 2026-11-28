@@ -193,4 +193,4 @@ def format_bypass_result(data: dict, url: str) -> list[str]:
     )
 
     pages = _pack(blocks)
-        return _pack(blocks)
+    return _pack(blocks)
