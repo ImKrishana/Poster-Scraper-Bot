@@ -191,6 +191,4 @@ def format_bypass_result(data: dict, url: str) -> list[str]:
     blocks.append(
         ["<b>⚜ Original URL</b>", f'<a href="{escape(url, quote=True)}">Click Here</a>']
     )
-
-    pages = _pack(blocks)
     return _pack(blocks)
