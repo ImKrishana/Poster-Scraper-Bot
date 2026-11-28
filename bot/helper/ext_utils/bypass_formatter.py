@@ -1,4 +1,4 @@
-from html import escape
+from html import escape, unescape
 from re import compile as re_compile
 
 MAX_LEN = 3800
@@ -7,6 +7,7 @@ MAX_MEDIA = 8
 STREAM_KINDS = {"stream"}
 MAGNET_KINDS = {"magnet"}
 TAG = re_compile(r"<[a-z]")
+STRIP = re_compile(r"<[^>]+>")
 
 
 def _text(value):
@@ -117,6 +118,10 @@ def _ents(text):
     return len(TAG.findall(text))
 
 
+def _visible(text):
+    return len(unescape(STRIP.sub("", text)))
+
+
 def _pack(blocks):
     pages = []
     current = []
@@ -134,7 +139,7 @@ def _pack(blocks):
 
     for block in blocks:
         text = "\n".join(block)
-        length, count = len(text) + 2, _ents(text)
+        length, count = _visible(text) + 2, _ents(text)
         if length <= MAX_LEN and count <= MAX_ENTITIES:
             if not fits(length, count):
                 flush()
@@ -146,7 +151,7 @@ def _pack(blocks):
             continue
         flush()
         for line in block:
-            line_len, line_count = len(line) + 1, _ents(line)
+            line_len, line_count = _visible(line) + 1, _ents(line)
             if not fits(line_len, line_count):
                 flush()
             current.append(line)
@@ -164,10 +169,15 @@ def format_bypass_result(data: dict, url: str) -> list[str]:
     payload = data.get("data") if isinstance(data.get("data"), dict) else {}
     title = _text(payload.get("title"))
 
-    blocks = [
-        _item_lines(item, title, index)
-        for index, item in enumerate(_items(payload), 1)
-    ]
+    seen_urls = set()
+    blocks = []
+    for index, item in enumerate(_items(payload), 1):
+        original = _unique_resources(item.get("resources"))
+        resources = [r for r in original if _resource_url(r) not in seen_urls]
+        if original and not resources:
+            continue
+        seen_urls.update(_resource_url(r) for r in resources)
+        blocks.append(_item_lines({**item, "resources": resources}, title, index))
 
     media = _media_lines(_media(payload))
     if media:
