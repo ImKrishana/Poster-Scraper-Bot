@@ -1,8 +1,9 @@
 from html import escape
 
-
-DOWNLOAD_KINDS = {"download", "torrent", "magnet", "subtitle", "other"}
+MAX_LEN = 3900
+MAX_MEDIA = 8
 STREAM_KINDS = {"stream"}
+MAGNET_KINDS = {"magnet"}
 
 
 def _text(value):
@@ -27,7 +28,7 @@ def _resource_url(resource):
 def _unique_resources(resources):
     output = []
     seen = set()
-    for resource in resources:
+    for resource in resources if isinstance(resources, list) else []:
         if not isinstance(resource, dict):
             continue
         url = _resource_url(resource)
@@ -40,18 +41,25 @@ def _unique_resources(resources):
 
 def _items(payload):
     items = payload.get("items")
-    return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
+    return [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
 
 
 def _media(payload):
-    media = payload.get("media")
-    if not isinstance(media, list):
-        return []
-    return _unique_resources(media)
+    media = _unique_resources(payload.get("media"))
+    thumb = _text(payload.get("thumbnail"))
+    if thumb and thumb.startswith(("http://", "https://")):
+        if thumb not in {_resource_url(m) for m in media}:
+            media.insert(0, {"kind": "thumbnail", "label": "Thumbnail", "url": thumb})
+    return media
 
 
-def _item_name(item, title, index):
-    return _text(item.get("name")) or title or f"File {index}"
+def _link_line(resource):
+    label = escape(_display_label(resource))
+    url = _resource_url(resource)
+    if url.startswith(("http://", "https://")):
+        return f'• {label} ➙ <a href="{escape(url, quote=True)}">CLICK HERE</a>'
+    # magnet: and other non-http schemes are not valid Telegram link targets
+    return f"• {label} ➙ <code>{escape(url)}</code>"
 
 
 def _item_size(item, resources):
@@ -65,126 +73,87 @@ def _item_size(item, resources):
     return None
 
 
-def _legacy_resource(value, default_label):
-    if isinstance(value, str):
-        return {"kind": "download", "label": default_label, "url": value}
-    if not isinstance(value, dict):
-        return None
-    link = value.get("url") or value.get("link") or value.get("direct_link")
-    if not isinstance(link, str) or not link.strip():
-        return None
-    return {
-        "kind": "stream" if value.get("type") in {"stream", "player"} else "download",
-        "label": value.get("label") or value.get("provider") or value.get("type") or default_label,
-        "url": link,
-        "size": value.get("size") or value.get("file_size") or value.get("filesize"),
-        "quality": value.get("quality"),
-    }
+def _item_lines(item, title, index):
+    resources = _unique_resources(item.get("resources"))
+    name = _text(item.get("name")) or title or f"File {index}"
+    lines = [f"<b>Name :</b> {escape(name)}"]
+
+    size = _item_size(item, resources)
+    if size:
+        lines.append(f"<b>Size :</b> {escape(size)}")
+
+    streams = [r for r in resources if r.get("kind") in STREAM_KINDS]
+    magnets = [r for r in resources if r.get("kind") in MAGNET_KINDS]
+    downloads = [
+        r for r in resources if r.get("kind") not in STREAM_KINDS | MAGNET_KINDS
+    ]
+
+    for heading, group in (
+        ("• Direct Link •", downloads),
+        ("• Magnet •", magnets),
+        ("• Watch Online •", streams),
+    ):
+        if group:
+            lines.extend(["", f"<b>{heading}</b>"])
+            lines.extend(_link_line(r) for r in group)
+    return lines
 
 
-def _legacy_payload(data):
-    resources = []
-    for key in ("links", "downloads", "download_links", "direct_links", "streaming_urls", "streams", "players"):
-        values = data.get(key)
-        if not isinstance(values, list):
-            values = [values] if values not in (None, "") else []
-        for value in values:
-            resource = _legacy_resource(value, key.replace("_", " ").title())
-            if resource:
-                resources.append(resource)
-    direct_link = data.get("direct_link")
-    if direct_link:
-        resource = _legacy_resource(direct_link, "Direct Link")
-        if resource:
-            resources.append(resource)
-    media = []
-    for key in ("images", "image_links", "screenshots", "posters", "logos"):
-        values = data.get(key)
-        if not isinstance(values, list):
-            values = [values] if values not in (None, "") else []
-        for value in values:
-            resource = _legacy_resource(value, key.replace("_", " ").title())
-            if resource:
-                resource["kind"] = "image"
-                media.append(resource)
-    item = {
-        "name": data.get("filename") or data.get("file_name") or data.get("title"),
-        "size": data.get("size") or data.get("file_size") or data.get("filesize"),
-        "resources": resources,
-    }
-    return {
-        "title": data.get("title"),
-        "media": media,
-        "items": [item] if resources or item["name"] or item["size"] else [],
-    }
-
-
-def _payload(data):
-    payload = data.get("data") if isinstance(data.get("data"), dict) else None
-    if payload is not None and any(key in payload for key in ("items", "media", "title", "description", "thumbnail")):
-        return payload
-    return _legacy_payload(data)
-
-
-def _link_line(resource):
-    label = escape(_display_label(resource))
-    url = escape(_resource_url(resource), quote=True)
-    return f"• {label} ➙ <a href=\"{url}\">CLICK HERE</a>"
+def _media_lines(media):
+    if not media:
+        return []
+    lines = ["", "<b>• Thumbnails / Images / Posters / Logos •</b>"]
+    for index, resource in enumerate(media[:MAX_MEDIA], 1):
+        url = escape(_resource_url(resource), quote=True)
+        lines.append(f'{index}. <a href="{url}">Click Here</a>')
+    if len(media) > MAX_MEDIA:
+        lines.append(f"<i>+{len(media) - MAX_MEDIA} more</i>")
+    return lines
 
 
 def format_bypass_result(data: dict, url: str) -> str:
-    payload = _payload(data)
+    if data.get("success") is False:
+        error = _text(data.get("error")) or "Could not resolve this link."
+        return f"<b>Error:</b> <code>{escape(error)}</code>"
+
+    payload = data.get("data") if isinstance(data.get("data"), dict) else {}
     title = _text(payload.get("title"))
     items = _items(payload)
-    lines = []
 
+    footer = "\n".join(
+        ["", "<b>⚜ Original URL</b>", f'<a href="{escape(url, quote=True)}">Click Here</a>']
+    )
+    media_text = "\n".join(_media_lines(_media(payload)))
+    budget = MAX_LEN - len(footer) - len(media_text) - 80
+
+    blocks = []
+    used = 0
+    hidden = 0
     for index, item in enumerate(items, 1):
-        resources = _unique_resources(item.get("resources", []))
-        name = escape(_item_name(item, title, index))
-        size = _item_size(item, resources)
-        lines.append(f"<b>Name :</b> {name}")
-        if size:
-            lines.append(f"<b>Size :</b> {escape(size)}")
+        lines = _item_lines(item, title, index)
+        size = len("\n".join(lines)) + 2
+        if used + size > budget:
+            if not blocks:
+                # first item alone is too big: keep as many lines as fit
+                kept, total = [], 0
+                for line in lines:
+                    if total + len(line) + 1 > budget:
+                        break
+                    kept.append(line)
+                    total += len(line) + 1
+                blocks.append("\n".join(kept))
+                hidden += 0
+            else:
+                hidden = len(items) - index + 1
+                break
+        else:
+            blocks.append("\n".join(lines))
+            used += size
 
-        downloads = [
-            resource
-            for resource in resources
-            if resource.get("kind") in DOWNLOAD_KINDS
-        ]
-        streams = [
-            resource
-            for resource in resources
-            if resource.get("kind") in STREAM_KINDS
-        ]
-        other = [
-            resource
-            for resource in resources
-            if resource.get("kind") not in DOWNLOAD_KINDS | STREAM_KINDS
-        ]
+    if not blocks:
+        blocks.append(f"<b>Name :</b> {escape(title)}" if title else "<code>No links found.</code>")
 
-        if downloads:
-            lines.extend(["", "<b>• Direct Link •</b>"])
-            lines.extend(_link_line(resource) for resource in downloads)
-        if streams:
-            lines.extend(["", "<b>• Watch Online •</b>"])
-            lines.extend(_link_line(resource) for resource in streams)
-        if other:
-            lines.extend(["", "<b>• More Links •</b>"])
-            lines.extend(_link_line(resource) for resource in other)
-        lines.append("")
-
-    media = _media(payload)
-    if media:
-        if lines and lines[-1] == "":
-            lines.pop()
-        lines.extend(["", "<b>• Thumbnails / Images / Posters / Logos •</b>"])
-        for index, resource in enumerate(media, 1):
-            media_url = escape(_resource_url(resource), quote=True)
-            lines.append(f'{index}. <a href="{media_url}">Click Here</a>')
-
-    if not lines:
-        lines.append("<code>No links found.</code>")
-
-    source_url = escape(url, quote=True)
-    lines.extend(["", "<b>⚜ Original URL</b>", f'<a href="{source_url}">Click Here</a>'])
-    return "\n".join(lines)
+    text = "\n\n".join(blocks)
+    if hidden:
+        text += f"\n\n<i>+{hidden} more item(s) not shown (message limit).</i>"
+    return text + media_text + footer
