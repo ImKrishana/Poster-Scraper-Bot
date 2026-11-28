@@ -1,9 +1,12 @@
 from html import escape
+from re import compile as re_compile
 
 MAX_LEN = 3800
+MAX_ENTITIES = 80
 MAX_MEDIA = 8
 STREAM_KINDS = {"stream"}
 MAGNET_KINDS = {"magnet"}
+TAG = re_compile(r"<[a-z]")
 
 
 def _text(value):
@@ -101,7 +104,7 @@ def _item_lines(item, title, index):
 def _media_lines(media):
     if not media:
         return []
-    lines = ["", "<b>• Thumbnails / Images / Posters / Logos •</b>"]
+    lines = ["<b>• Thumbnails / Images / Posters / Logos •</b>"]
     for index, resource in enumerate(media[:MAX_MEDIA], 1):
         url = escape(_resource_url(resource), quote=True)
         lines.append(f'{index}. <a href="{url}">Click Here</a>')
@@ -110,38 +113,47 @@ def _media_lines(media):
     return lines
 
 
+def _ents(text):
+    return len(TAG.findall(text))
+
+
 def _pack(blocks):
-    """Pack line-blocks into pages <= MAX_LEN. Blocks stay together when possible;
-    a block bigger than a page is split line by line (every line is self-contained HTML)."""
     pages = []
     current = []
     size = 0
+    ents = 0
 
     def flush():
-        nonlocal current, size
+        nonlocal current, size, ents
         if current:
             pages.append("\n".join(current).strip("\n"))
-        current, size = [], 0
+        current, size, ents = [], 0, 0
+
+    def fits(length, count):
+        return size + length <= MAX_LEN and ents + count <= MAX_ENTITIES
 
     for block in blocks:
-        block_len = sum(len(line) + 1 for line in block) + 1
-        if block_len <= MAX_LEN:
-            if size + block_len > MAX_LEN:
+        text = "\n".join(block)
+        length, count = len(text) + 2, _ents(text)
+        if length <= MAX_LEN and count <= MAX_ENTITIES:
+            if not fits(length, count):
                 flush()
             if current:
                 current.append("")
             current.extend(block)
-            size += block_len
+            size += length
+            ents += count
             continue
-        # oversized block: split by lines
         flush()
         for line in block:
-            if size + len(line) + 1 > MAX_LEN:
+            line_len, line_count = len(line) + 1, _ents(line)
+            if not fits(line_len, line_count):
                 flush()
             current.append(line)
-            size += len(line) + 1
+            size += line_len
+            ents += line_count
     flush()
-    return pages
+    return [page for page in pages if page]
 
 
 def format_bypass_result(data: dict, url: str) -> list[str]:
@@ -159,7 +171,8 @@ def format_bypass_result(data: dict, url: str) -> list[str]:
 
     media = _media_lines(_media(payload))
     if media:
-        blocks.append(media[1:] if len(media) > 1 else media)  # drop leading blank
+        blocks.append(media)
+
     if not blocks:
         blocks.append(
             [f"<b>Name :</b> {escape(title)}"] if title else ["<code>No links found.</code>"]
