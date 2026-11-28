@@ -47,6 +47,32 @@
 
 </details>
 
+<details>
+<summary><strong>Bypass Platforms</strong></summary>
+
+- AniAbyss
+- ExtraFlix
+- FilmSoo
+- FireStream
+- FPHD
+- GDFlix
+- GoFile
+- HDHub4U
+- HDHubAll
+- Hdmovie2R
+- MLHBD
+- Pixeldrain
+- SkyMoviesHD
+- StreamTape
+- TamilMV
+- Transfer.it
+- UiiuMovie
+- Vidara
+- WatchHentai
+- And more(15+ Adult Sites Supported)...
+
+</details>
+
 ## Variables 
 <details>
 <summary><strong>Click Here</strong></summary>
