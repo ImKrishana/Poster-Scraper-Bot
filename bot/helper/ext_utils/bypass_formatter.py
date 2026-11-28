@@ -193,7 +193,4 @@ def format_bypass_result(data: dict, url: str) -> list[str]:
     )
 
     pages = _pack(blocks)
-    if len(pages) > 1:
-        total = len(pages)
-        pages = [f"<i>Part {i}/{total}</i>\n\n{page}" for i, page in enumerate(pages, 1)]
-    return pages
+        return _pack(blocks)
