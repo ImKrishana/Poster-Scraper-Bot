@@ -20,6 +20,14 @@ def extract_url_from_text(text: str) -> str | None:
     return match.group(0) if match else None
 
 
+def api_error_detail(response) -> str | None:
+    try:
+        detail = response.json().get("detail")
+    except Exception:
+        return None
+    return detail if isinstance(detail, str) and detail.strip() else None
+
+
 @new_task
 async def bypass(_, message):
     url = None
@@ -34,7 +42,7 @@ async def bypass(_, message):
         return await send_message(
             message,
             "<b>Usage:</b> <code>/bypass https://example.com/file</code>\n\n"
-            "Send a supported DDL URL after <code>/bypass</code> or <code>/b</code>, "
+            "Send a supported URL after <code>/bypass</code> or <code>/b</code>, "
             "or reply to a message containing a link.",
         )
 
@@ -45,14 +53,9 @@ async def bypass(_, message):
             "<b>Invalid URL.</b> Send a complete http(s) link.",
         )
 
-    api_url = (
-        Config.POSTER_API_URL
-        or "https://thezakeapi.vercel.app"
-    ).rstrip("/")
-    token = (Config.POSTER_API_TOKEN or "thezake").strip()
-
-    if not token:
-        LOGGER.error("POSTER_API_TOKEN is not configured")
+        api_url = (Config.BYPASS_API or "").strip().rstrip("/")
+    if not api_url:
+        LOGGER.error("BYPASS_API is not configured")
         return await send_message(
             message,
             "<b>Bypass service is not configured.</b> "
@@ -65,22 +68,17 @@ async def bypass(_, message):
     )
 
     try:
-        async with AsyncSession(timeout=30) as client:
-            response = await client.get(
-                f"{api_url}/bypass",
-                params={"url": url},
-                headers={"Authorization": f"Bearer {token}"},
-            )
+        async with AsyncSession(timeout=45) as client:
+            response = await client.get(f"{api_url}/v4", params={"url": url})
 
-        if response.status_code == 401:
-            text = (
-                "<b>Error:</b> <code>Poster API authentication failed. "
-                "Check POSTER_API_TOKEN.</code>"
-            )
-        elif response.status_code == 404:
-            text = "<b>Error:</b> <code>Unsupported DDL host.</code>"
-        elif response.status_code >= 400:
-            text = f"<b>Error:</b> <code>Poster API error {response.status_code}</code>"
+        status = response.status_code
+        if status in (400, 409, 422):
+            detail = api_error_detail(response) or "Invalid or unsupported URL."
+            text = f"<b>Error:</b> <code>{escape(detail)}</code>"
+        elif status == 429:
+            text = "<b>Error:</b> <code>Too many requests. Try again later.</code>"
+        elif status >= 400:
+            text = f"<b>Error:</b> <code>Bypass API error {status}</code>"
         else:
             data = response.json()
             if isinstance(data, dict):
@@ -110,4 +108,3 @@ async def bypass(_, message):
             return result
 
     return await send_message(message, text, markup)
-    
