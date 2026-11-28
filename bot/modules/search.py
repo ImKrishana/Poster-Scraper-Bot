@@ -50,7 +50,7 @@ def fetch(query, region):
             kind = monetization(offer.monetization_type)
             url = getattr(offer, "url", None)
             if kind and url:
-                offers.append((kind, offer.package.name, url))
+                offers.append((kind, offer.name, url))
         if offers:
             data.append(
                 {
