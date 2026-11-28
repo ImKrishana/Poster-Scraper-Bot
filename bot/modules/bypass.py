@@ -1,5 +1,5 @@
+from asyncio import sleep
 from html import escape
-from json import dumps
 from re import search as re_search
 from urllib.parse import urlparse
 
@@ -9,6 +9,7 @@ from pyrogram.enums import ButtonStyle
 from .. import LOGGER
 from ..core.config_manager import Config
 from ..helper.ext_utils.bot_utils import new_task
+from ..helper.ext_utils.bypass_formatter import format_bypass_result
 from ..helper.telegram_helper.button_build import ButtonMaker
 from ..helper.telegram_helper.message_utils import send_message
 
@@ -20,38 +21,21 @@ def extract_url_from_text(text: str) -> str | None:
     return match.group(0) if match else None
 
 
-def format_label(key: str) -> str:
-    return key.replace("_", " ").strip().title()
+def api_error_detail(response) -> str | None:
+    try:
+        detail = response.json().get("detail")
+    except Exception:
+        return None
+    return detail if isinstance(detail, str) and detail.strip() else None
 
 
-def format_value(value) -> str:
-    if isinstance(value, (dict, list)):
-        value = dumps(value, ensure_ascii=False)
-    return escape(str(value))
-
-
-def format_bypass_result(data: dict, url: str) -> str:
-    direct_link = data.get("direct_link")
-    lines = ["<b>✺ Direct Link:</b>"]
-
-    if isinstance(direct_link, str) and direct_link:
-        lines.append(
-            f'<a href="{escape(direct_link, quote=True)}">Click Here</a>'
-        )
-    else:
-        lines.append("<code>No direct link found.</code>")
-
-    details = []
-    for key, value in data.items():
-        if key in {"url", "direct_link", "headers", "credits"} or value in (None, ""):
-            continue
-        details.append(f"<b>{format_label(key)}:</b> {format_value(value)}")
-
-    if details:
-        lines.extend(["", *details])
-
-    lines.extend(["", "<b>✺ Original URL:</b>", f"<code>{escape(url)}</code>"])
-    return "\n".join(lines)
+async def remove_message(message):
+    if not message or isinstance(message, str):
+        return
+    try:
+        await message.delete()
+    except Exception as error:
+        LOGGER.warning("Could not delete waiting message: %s", error)
 
 
 @new_task
@@ -68,7 +52,7 @@ async def bypass(_, message):
         return await send_message(
             message,
             "<b>Usage:</b> <code>/bypass https://example.com/file</code>\n\n"
-            "Send a supported DDL URL after <code>/bypass</code> or <code>/b</code>, "
+            "Send a supported URL after <code>/bypass</code> or <code>/b</code>, "
             "or reply to a message containing a link.",
         )
 
@@ -79,14 +63,9 @@ async def bypass(_, message):
             "<b>Invalid URL.</b> Send a complete http(s) link.",
         )
 
-    api_url = (
-        Config.POSTER_API_URL
-        or "https://thezakeapi.vercel.app"
-    ).rstrip("/")
-    token = (Config.POSTER_API_TOKEN or "thezake").strip()
-
-    if not token:
-        LOGGER.error("POSTER_API_TOKEN is not configured")
+    api_url = (Config.BYPASS_API or "").strip().rstrip("/")
+    if not api_url:
+        LOGGER.error("BYPASS_API is not configured")
         return await send_message(
             message,
             "<b>Bypass service is not configured.</b> "
@@ -99,22 +78,17 @@ async def bypass(_, message):
     )
 
     try:
-        async with AsyncSession(timeout=30) as client:
-            response = await client.get(
-                f"{api_url}/bypass",
-                params={"url": url},
-                headers={"Authorization": f"Bearer {token}"},
-            )
+        async with AsyncSession(timeout=45) as client:
+            response = await client.get(f"{api_url}/v4", params={"url": url})
 
-        if response.status_code == 401:
-            text = (
-                "<b>Error:</b> <code>Poster API authentication failed. "
-                "Check POSTER_API_TOKEN.</code>"
-            )
-        elif response.status_code == 404:
-            text = "<b>Error:</b> <code>Unsupported DDL host.</code>"
-        elif response.status_code >= 400:
-            text = f"<b>Error:</b> <code>Poster API error {response.status_code}</code>"
+        status = response.status_code
+        if status in (400, 409, 422):
+            detail = api_error_detail(response) or "Invalid or unsupported URL."
+            text = f"<b>Error:</b> <code>{escape(detail)}</code>"
+        elif status == 429:
+            text = "<b>Error:</b> <code>Too many requests. Try again later.</code>"
+        elif status >= 400:
+            text = f"<b>Error:</b> <code>Bypass API error {status}</code>"
         else:
             data = response.json()
             if isinstance(data, dict):
@@ -129,6 +103,8 @@ async def bypass(_, message):
         LOGGER.exception("Unexpected /bypass command failure")
         text = "<b>Error:</b> <code>Could not resolve the direct link right now.</code>"
 
+    pages = text if isinstance(text, list) else [text]
+
     buttons = ButtonMaker()
     buttons.url_button("Developer", "https://t.me/TheZake", style=ButtonStyle.PRIMARY)
     buttons.url_button(
@@ -136,18 +112,15 @@ async def bypass(_, message):
         "https://github.com/ImKrishana/Poster-Scraper-Bot",
         style=ButtonStyle.SUCCESS,
     )
+    markup = buttons.build_menu(2)
 
-    if waiting:
-        try:
-            return await waiting.edit(
-                text=text,
-                reply_markup=buttons.build_menu(2),
-            )
-        except Exception:
-            pass
+    await remove_message(waiting)
 
-    return await send_message(
-        message,
-        text,
-        reply_markup=buttons.build_menu(2),
-    )
+    sent = None
+    for index, page in enumerate(pages):
+        reply_markup = markup if index == len(pages) - 1 else None
+        sent = await send_message(message, page, reply_markup)
+        if index < len(pages) - 1:
+            await sleep(0.5)
+
+    return sent
