@@ -1,0 +1,46 @@
+name: Apply All Patche(s) Automatically
+
+on:
+  push:
+    paths:
+      - '*.patch'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply-patches:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Apply All Patches
+        run: |
+          shopt -s nullglob
+          PATCH_FILES=( *.patch )
+
+          if [ ${#PATCH_FILES[@]} -eq 0 ]; then
+            echo "No patch files found"
+            exit 1
+          fi
+
+          for PATCH_FILE in "${PATCH_FILES[@]}"; do
+            echo "Applying $PATCH_FILE"
+            git apply --check "$PATCH_FILE"
+            git apply "$PATCH_FILE"
+            rm -f "$PATCH_FILE"
+          done
+
+      - name: Commit and Push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+          git commit -m "Apply all automated patches"
+          git push
