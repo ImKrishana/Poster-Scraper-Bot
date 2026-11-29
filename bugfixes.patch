@@ -1,0 +1,1049 @@
+diff --git a/bot/__main__.py b/bot/__main__.py
+index 7465e0d..e1ccaf9 100644
+--- a/bot/__main__.py
++++ b/bot/__main__.py
+@@ -120,13 +120,6 @@ async def restart_sessions_confirm(_, query):
+         restart_message = await send_message(reply_to, "Restarting Session(s)...")
+         await delete_message(message)
+         await TgClient.reload()
+-        await add_handlers()
+-        TgClient.bot.add_handler(
+-            CallbackQueryHandler(
+-                restart_sessions_confirm,
+-                filters=regex("^sessionrestart") & CustomFilters.sudo,
+-            )
+-        )
+         await edit_message(restart_message, "Session(s) Restarted Successfully!")
+     else:
+         await delete_message(message)
+diff --git a/bot/core/config_manager.py b/bot/core/config_manager.py
+index b6c81cb..391bbf5 100644
+--- a/bot/core/config_manager.py
++++ b/bot/core/config_manager.py
+@@ -14,6 +14,7 @@ class Config:
+     SUDO_USERS = ""
+     PUBLIC_MODE = True
+     VERIFY_TIMEOUT = 0
++    LOGIN_PASS = ""
+ 
+     DATABASE_URL = ""
+ 
+@@ -37,7 +38,7 @@ class Config:
+ 
+     UPSTREAM_REPO = "https://github.com/ImKrishana/Poster-Scraper-Bot"
+     UPSTREAM_BRANCH = "main"
+-    UPDATE_PKGS = True
++    UPDATE_PKGS = False
+ 
+     @classmethod
+     def get(cls, key):
+@@ -72,20 +73,20 @@ class Config:
+             settings = None
+ 
+         if settings:
++            valid = cls.get_all()
+             for attr in dir(settings):
+-                if hasattr(cls, attr):
+-                    value = getattr(settings, attr)
++                if attr not in valid:
++                    continue
++                value = getattr(settings, attr)
++                if value is None:
++                    continue
++                if isinstance(value, str):
++                    value = value.strip()
+                     if not value:
+                         continue
+-                    if isinstance(value, str):
+-                        value = value.strip()
+-                    elif attr == "BASE_URL":
+-                        try:
+-                            if value:
+-                                value = value.strip("/")
+-                        except Exception:
+-                            continue
+-                    setattr(cls, attr, value)
++                    if attr == "BASE_URL":
++                        value = value.strip("/")
++                setattr(cls, attr, cls._convert_env_type(attr, value))
+ 
+         for key in ["BOT_TOKEN", "OWNER_ID", "TELEGRAM_API", "TELEGRAM_HASH"]:
+             value = getattr(cls, key)
+diff --git a/bot/core/handlers.py b/bot/core/handlers.py
+index 0205d0d..da337d8 100644
+--- a/bot/core/handlers.py
++++ b/bot/core/handlers.py
+@@ -8,6 +8,7 @@ from ..core.config_manager import Config
+ from ..helper.ext_utils.help_messages import BOT_COMMANDS
+ from ..helper.telegram_helper.bot_commands import BotCommands
+ from ..helper.telegram_helper.filters import CustomFilters
++from ..helper.telegram_helper.tg_utils import verified
+ from ..modules import *
+ from .tg_client import TgClient
+ 
+@@ -15,7 +16,7 @@ from .tg_client import TgClient
+ async def add_handlers():
+     TgClient.bot.add_handler(
+         MessageHandler(
+-            search,
++            verified(search),
+             filters=command(BotCommands.SearchCommand, case_sensitive=True)
+             & CustomFilters.authorized,
+         )
+@@ -25,7 +26,7 @@ async def add_handlers():
+     )
+     TgClient.bot.add_handler(
+         MessageHandler(
+-            overlap,
++            verified(overlap),
+             filters=command(BotCommands.OverlapCommand, case_sensitive=True)
+             & CustomFilters.authorized,
+         )
+@@ -125,7 +126,7 @@ async def add_handlers():
+ 
+     TgClient.bot.add_handler(
+         MessageHandler(
+-            ping,
++            verified(ping),
+             filters=command(BotCommands.PingCommand, case_sensitive=True)
+             & CustomFilters.authorized,
+         )
+@@ -133,7 +134,7 @@ async def add_handlers():
+ 
+     TgClient.bot.add_handler(
+         MessageHandler(
+-            poster,
++            verified(poster),
+             filters=command(BotCommands.PosterCommand, case_sensitive=True)
+             & CustomFilters.authorized,
+         )
+@@ -141,7 +142,7 @@ async def add_handlers():
+ 
+     TgClient.bot.add_handler(
+         MessageHandler(
+-            bypass,
++            verified(bypass),
+             filters=command(BotCommands.BypassCommand, case_sensitive=True)
+             & CustomFilters.authorized,
+         )
+@@ -149,7 +150,7 @@ async def add_handlers():
+ 
+     TgClient.bot.add_handler(
+         MessageHandler(
+-            tmdb,
++            verified(tmdb),
+             filters=command(BotCommands.TmdbCommand, case_sensitive=True)
+             & CustomFilters.authorized,
+         )
+@@ -157,7 +158,7 @@ async def add_handlers():
+ 
+     TgClient.bot.add_handler(
+         MessageHandler(
+-            imdb_search,
++            verified(imdb_search),
+             filters=command(BotCommands.ImdbCommand, case_sensitive=True)
+             & CustomFilters.authorized,
+         )
+@@ -165,7 +166,7 @@ async def add_handlers():
+ 
+     TgClient.bot.add_handler(
+         MessageHandler(
+-            anime_command,
++            verified(anime_command),
+             filters=command(BotCommands.AnimeCommand, case_sensitive=True)
+             & CustomFilters.authorized,
+         )
+@@ -173,7 +174,7 @@ async def add_handlers():
+ 
+     TgClient.bot.add_handler(
+         MessageHandler(
+-            character_command,
++            verified(character_command),
+             filters=command(BotCommands.CharacterCommand, case_sensitive=True)
+             & CustomFilters.authorized,
+         )
+@@ -181,7 +182,7 @@ async def add_handlers():
+ 
+     TgClient.bot.add_handler(
+         MessageHandler(
+-            manga_command,
++            verified(manga_command),
+             filters=command(BotCommands.MangaCommand, case_sensitive=True)
+             & CustomFilters.authorized,
+         )
+@@ -189,7 +190,7 @@ async def add_handlers():
+ 
+     TgClient.bot.add_handler(
+         MessageHandler(
+-            animehelp_command,
++            verified(animehelp_command),
+             filters=command(BotCommands.AnimeHelpCommand, case_sensitive=True)
+             & CustomFilters.authorized,
+         )
+@@ -209,7 +210,7 @@ async def add_handlers():
+ 
+     TgClient.bot.add_handler(
+         MessageHandler(
+-            bot_help,
++            verified(bot_help),
+             filters=command(BotCommands.HelpCommand, case_sensitive=True)
+             & CustomFilters.authorized,
+         )
+@@ -217,7 +218,7 @@ async def add_handlers():
+ 
+     TgClient.bot.add_handler(
+         MessageHandler(
+-            bot_stats,
++            verified(bot_stats),
+             filters=command(BotCommands.StatsCommand, case_sensitive=True)
+             & CustomFilters.authorized,
+         )
+diff --git a/bot/helper/ext_utils/bot_utils.py b/bot/helper/ext_utils/bot_utils.py
+index 98290cc..928f895 100644
+--- a/bot/helper/ext_utils/bot_utils.py
++++ b/bot/helper/ext_utils/bot_utils.py
+@@ -6,8 +6,9 @@ from asyncio import (
+ )
+ from asyncio.subprocess import PIPE
+ from concurrent.futures import ThreadPoolExecutor
++from datetime import datetime
+ from functools import partial, wraps
+-from httpx import AsyncClient
++from niquests import AsyncSession
+ from aiofiles import open as aiopen
+ from aiofiles.os import mkdir
+ from aiofiles.os import path as aiopath
+@@ -38,22 +39,6 @@ class SetInterval:
+         self.task.cancel()
+ 
+ 
+-def _build_command_usage(help_dict, command_key):
+-    buttons = ButtonMaker()
+-    cmd_list = list(help_dict.keys())[1:]
+-    temp_store = []
+-    cmd_pages = [cmd_list[i : i + 10] for i in range(0, len(cmd_list), 10)]
+-    for i in range(1, len(cmd_pages) + 1):
+-        for name in cmd_pages[i]:
+-            buttons.data_button(name, f"help {command_key} {name}")
+-        buttons.data_button("Prev", f"help pre {command_key} {i - 1}")
+-        buttons.data_button("Next", f"help nex {command_key} {i + 1}")
+-        buttons.data_button("Close", "help close", "footer")
+-        temp_store.append(buttons.build_menu(2))
+-    COMMAND_USAGE[command_key] = [help_dict["main"], *temp_store]
+-    buttons.reset()
+-
+-
+ def _build_command_usage(help_dict, command_key):
+     buttons = ButtonMaker()
+     cmd_list = list(help_dict.keys())[1:]
+@@ -182,7 +167,7 @@ class GitInfo:
+             url = (await cmd_exec(["git", "remote", "get-url", "origin"]))[0]
+             if url.startswith("https://") and "@" in url:
+                 url = "https://" + url.split("@", 1)[1]
+-            self._repo_url = url.rstrip(".git")
++            self._repo_url = url.removesuffix(".git")
+         except Exception:
+             self._repo_url = ""
+         try:
+@@ -235,8 +220,13 @@ async def download_image_url(url):
+     image_name = url.split("/")[-1].split("?")[0]
+     des_dir = ospath.join(path, image_name)
+     try:
+-        async with AsyncSession(headers={"User-Agent": "Mozilla/5.0"}) as client:
+-            resp = await client.get(url, allow_redirects=True, timeout=15)
++        async with AsyncSession() as client:
++            resp = await client.get(
++                url,
++                headers={"User-Agent": "Mozilla/5.0"},
++                allow_redirects=True,
++                timeout=15,
++            )
+             if resp.status_code == 200:
+                 async with aiopen(des_dir, "wb") as f:
+                     await f.write(resp.content)
+diff --git a/bot/helper/ext_utils/shortener_utils.py b/bot/helper/ext_utils/shortener_utils.py
+index 5ddba40..3644d65 100644
+--- a/bot/helper/ext_utils/shortener_utils.py
++++ b/bot/helper/ext_utils/shortener_utils.py
+@@ -8,77 +8,80 @@ from urllib3 import disable_warnings
+ 
+ from ... import LOGGER, shortener_dict
+ from ...core.config_manager import Config
++from .bot_utils import sync_to_async
+ 
+ 
+-async def short_url(longurl, attempt=0):
+-    if not shortener_dict and not Config.PROTECTED_API:
+-        return longurl
+-    if attempt >= 4:
+-        return longurl
+-
++def _shorten(longurl):
+     cget = create_scraper().request
+     disable_warnings()
+-    try:
+-        if Config.PROTECTED_API:
+-            res = cget("GET", Config.PROTECTED_API, params={"url": longurl}).json()
+-            if res.get("status") == "success":
+-                return res["url"]
+-            raise Exception(f"Protected API Error: {res}")
++    if Config.PROTECTED_API:
++        res = cget("GET", Config.PROTECTED_API, params={"url": longurl}).json()
++        if res.get("status") == "success":
++            return res["url"]
++        raise Exception(f"Protected API Error: {res}")
+ 
+-        _shortener, _shortener_api = choice(list(shortener_dict.items()))
+-        if "shorte.st" in _shortener:
+-            headers = {"public-api-token": _shortener_api}
+-            data = {"urlToShorten": quote(longurl)}
+-            return cget(
+-                "PUT", "https://api.shorte.st/v1/data/url", headers=headers, data=data
+-            ).json()["shortenedUrl"]
+-        elif "linkvertise" in _shortener:
+-            url = quote(b64encode(longurl.encode("utf-8")))
+-            linkvertise = [
+-                f"https://link-to.net/{_shortener_api}/{random() * 1000}/dynamic?r={url}",
+-                f"https://up-to-down.net/{_shortener_api}/{random() * 1000}/dynamic?r={url}",
+-                f"https://direct-link.net/{_shortener_api}/{random() * 1000}/dynamic?r={url}",
+-                f"https://file-link.net/{_shortener_api}/{random() * 1000}/dynamic?r={url}",
+-            ]
+-            return choice(linkvertise)
+-        elif "bitly.com" in _shortener:
+-            headers = {"Authorization": f"Bearer {_shortener_api}"}
+-            return cget(
+-                "POST",
+-                "https://api-ssl.bit.ly/v4/shorten",
+-                json={"long_url": longurl},
+-                headers=headers,
+-            ).json()["link"]
+-        elif "ouo.io" in _shortener:
+-            return cget(
+-                "GET", f"http://ouo.io/api/{_shortener_api}?s={longurl}", verify=False
+-            ).text
+-        elif "cutt.ly" in _shortener:
+-            return cget(
+-                "GET",
+-                f"http://cutt.ly/api/api.php?key={_shortener_api}&short={longurl}",
+-            ).json()["url"]["shortLink"]
+-        else:
++    _shortener, _shortener_api = choice(list(shortener_dict.items()))
++    if "shorte.st" in _shortener:
++        headers = {"public-api-token": _shortener_api}
++        data = {"urlToShorten": quote(longurl)}
++        return cget(
++            "PUT", "https://api.shorte.st/v1/data/url", headers=headers, data=data
++        ).json()["shortenedUrl"]
++    elif "linkvertise" in _shortener:
++        url = quote(b64encode(longurl.encode("utf-8")))
++        linkvertise = [
++            f"https://link-to.net/{_shortener_api}/{random() * 1000}/dynamic?r={url}",
++            f"https://up-to-down.net/{_shortener_api}/{random() * 1000}/dynamic?r={url}",
++            f"https://direct-link.net/{_shortener_api}/{random() * 1000}/dynamic?r={url}",
++            f"https://file-link.net/{_shortener_api}/{random() * 1000}/dynamic?r={url}",
++        ]
++        return choice(linkvertise)
++    elif "bitly.com" in _shortener:
++        headers = {"Authorization": f"Bearer {_shortener_api}"}
++        return cget(
++            "POST",
++            "https://api-ssl.bit.ly/v4/shorten",
++            json={"long_url": longurl},
++            headers=headers,
++        ).json()["link"]
++    elif "ouo.io" in _shortener:
++        return cget(
++            "GET", f"http://ouo.io/api/{_shortener_api}?s={longurl}", verify=False
++        ).text
++    elif "cutt.ly" in _shortener:
++        return cget(
++            "GET",
++            f"http://cutt.ly/api/api.php?key={_shortener_api}&short={longurl}",
++        ).json()["url"]["shortLink"]
++    else:
++        res = cget(
++            "GET",
++            f"https://{_shortener}/api?api={_shortener_api}&url={quote(longurl)}",
++        ).json()
++        shorted = res["shortenedUrl"]
++        if not shorted:
++            shrtco_res = cget(
++                "GET", f"https://api.shrtco.de/v2/shorten?url={quote(longurl)}"
++            ).json()
++            shrtco_link = shrtco_res["result"]["full_short_link"]
+             res = cget(
+                 "GET",
+-                f"https://{_shortener}/api?api={_shortener_api}&url={quote(longurl)}",
++                f"https://{_shortener}/api?api={_shortener_api}&url={shrtco_link}",
+             ).json()
+             shorted = res["shortenedUrl"]
+-            if not shorted:
+-                shrtco_res = cget(
+-                    "GET", f"https://api.shrtco.de/v2/shorten?url={quote(longurl)}"
+-                ).json()
+-                shrtco_link = shrtco_res["result"]["full_short_link"]
+-                res = cget(
+-                    "GET",
+-                    f"https://{_shortener}/api?api={_shortener_api}&url={shrtco_link}",
+-                ).json()
+-                shorted = res["shortenedUrl"]
+-            if not shorted:
+-                shorted = longurl
+-            return shorted
++        if not shorted:
++            shorted = longurl
++        return shorted
++
++
++async def short_url(longurl, attempt=0):
++    if not shortener_dict and not Config.PROTECTED_API:
++        return longurl
++    if attempt >= 4:
++        return longurl
++    try:
++        return await sync_to_async(_shorten, longurl)
+     except Exception as e:
+         LOGGER.error(e)
+         await asleep(0.8)
+-        attempt += 1
+-        return await short_url(longurl, attempt)
++        return await short_url(longurl, attempt + 1)
+diff --git a/bot/helper/telegram_helper/bot_commands.py b/bot/helper/telegram_helper/bot_commands.py
+index aa26011..07ec5da 100644
+--- a/bot/helper/telegram_helper/bot_commands.py
++++ b/bot/helper/telegram_helper/bot_commands.py
+@@ -18,7 +18,6 @@ class BotCommands:
+         "Help": ["help", "h"],
+         "Stats": ["stats", "st"],
+         "Log": ["log"],
+-        "Users": ["users"],
+         "Authorize": ["authorize", "a"],
+         "UnAuthorize": ["unauthorize", "ua"],
+         "AddSudo": ["addsudo", "as"],
+diff --git a/bot/helper/telegram_helper/tg_utils.py b/bot/helper/telegram_helper/tg_utils.py
+index e33453d..a349fda 100644
+--- a/bot/helper/telegram_helper/tg_utils.py
++++ b/bot/helper/telegram_helper/tg_utils.py
+@@ -1,3 +1,4 @@
++from functools import wraps
+ from time import time
+ from uuid import uuid4
+ 
+@@ -6,12 +7,13 @@ from pyrogram.errors import ChannelInvalid, PeerIdInvalid, RPCError, UserNotPart
+ 
+ from ..ext_utils.links_utils import encode_slink
+ 
+-from ... import LOGGER, user_data
++from ... import LOGGER, sudo_users, user_data
+ from ...core.config_manager import Config
+ from ...core.tg_client import TgClient
+ from ..ext_utils.shortener_utils import short_url
+ from ..ext_utils.status_utils import get_readable_time
+ from .button_build import ButtonMaker
++from .message_utils import send_message
+ 
+ 
+ async def chat_info(channel_id):
+@@ -77,10 +79,11 @@ async def check_botpm(message, button=None):
+ 
+ 
+ async def verify_token(user_id, button=None):
+-    if not Config.VERIFY_TIMEOUT or bool(
+-        user_id == Config.OWNER_ID
+-        or user_id in user_data
+-        and user_data[user_id].get("is_sudo")
++    if (
++        not Config.VERIFY_TIMEOUT
++        or user_id == Config.OWNER_ID
++        or user_id in sudo_users
++        or user_data.get(user_id, {}).get("SUDO")
+     ):
+         return None, button
+     user_data.setdefault(user_id, {})
+@@ -115,3 +118,17 @@ async def verify_token(user_id, button=None):
+             button,
+         )
+     return None, button
++
++
++def verified(func):
++    @wraps(func)
++    async def wrapper(client, message):
++        user = message.from_user or message.sender_chat
++        if user is None:
++            return await func(client, message)
++        text, button = await verify_token(user.id)
++        if text:
++            return await send_message(message, text, button.build_menu(1))
++        return await func(client, message)
++
++    return wrapper
+diff --git a/bot/modules/anylist.py b/bot/modules/anylist.py
+index 52278fc..373111d 100644
+--- a/bot/modules/anylist.py
++++ b/bot/modules/anylist.py
+@@ -267,6 +267,11 @@ def _clip(text, limit):
+     return f"{text[:limit]}...." if len(text) > limit else text
+ 
+ 
++def _strip_html(text):
++    text = sub(r"<br\s*/?>", "\n", text or "")
++    return sub(r"<[^>]+>", "", text)
++
++
+ def anime_fields(media, description_limit=500):
+     trailer = media.get("trailer") or {}
+     if trailer.get("site") == "youtube" and trailer.get("id"):
+@@ -303,7 +308,7 @@ def anime_fields(media, description_limit=500):
+         "postup": datetime.fromtimestamp(media["updatedAt"]).strftime("%d %B, %Y")
+         if media.get("updatedAt")
+         else "",
+-        "description": escape(_clip(media.get("description"), description_limit)),
++        "description": escape(_clip(_strip_html(media.get("description")), description_limit)),
+         "popularity": media.get("popularity") or "",
+         "trending": media.get("trending") or "",
+         "favourites": media.get("favourites") or "",
+@@ -574,7 +579,7 @@ async def manga_command(_, message):
+         lines.append(f"<b>Score</b> → <code>{media['averageScore']}</code>")
+     if media.get("genres"):
+         lines.append("<b>Genres</b> → " + ", ".join(f"#{escape(g)}" for g in media["genres"]))
+-    description = escape(media.get("description") or "").replace("<br>", "")
++    description = escape(_clip(_strip_html(media.get("description")), 500))
+     if description:
+         lines.append(f"\n<i>{description}</i>")
+     buttons = ButtonMaker()
+diff --git a/bot/modules/broadcast.py b/bot/modules/broadcast.py
+index 92fbccb..553ff7a 100644
+--- a/bot/modules/broadcast.py
++++ b/bot/modules/broadcast.py
+@@ -164,6 +164,7 @@ async def broadcast(_, message):
+     pls_wait = await send_message(message, status.format(t=0, s=0, b=0, d=0, u=0))
+     t, s, b, d, u = 0, 0, 0, 0, 0
+     for uid in await database.get_pm_uids():
++        bc_msg = None
+         try:
+             bc_msg = (
+                 await rply.forward(uid, disable_notification=quietly)
+diff --git a/bot/modules/chat_permission.py b/bot/modules/chat_permission.py
+index 036e687..4a114c7 100644
+--- a/bot/modules/chat_permission.py
++++ b/bot/modules/chat_permission.py
+@@ -9,7 +9,7 @@ async def authorize(_, message):
+     msg = message.text.split()
+     thread_id = None
+     if len(msg) > 1:
+-        if "|" in msg:
++        if "|" in msg[1]:
+             chat_id, thread_id = list(map(int, msg[1].split("|")))
+         else:
+             chat_id = int(msg[1].strip())
+@@ -46,7 +46,7 @@ async def unauthorize(_, message):
+     msg = message.text.split()
+     thread_id = None
+     if len(msg) > 1:
+-        if "|" in msg:
++        if "|" in msg[1]:
+             chat_id, thread_id = list(map(int, msg[1].split("|")))
+         else:
+             chat_id = int(msg[1].strip())
+diff --git a/bot/modules/imdb.py b/bot/modules/imdb.py
+index 6bdf5d1..3d3c8d0 100644
+--- a/bot/modules/imdb.py
++++ b/bot/modules/imdb.py
+@@ -3,7 +3,7 @@ from pyrogram import raw
+ from pyrogram.enums import ButtonStyle
+ from re import IGNORECASE, findall, search
+ 
+-from imdbio import search_title, get_movie, get_akas, get_media_gallery
++from imdbio import search_title, get_movie, get_akas
+ from pycountry import countries as conn
+ from pyrogram.errors import MediaEmpty, PhotoInvalidDimensions, WebpageMediaEmpty
+ from pyrogram.types import ReplyParameters
+@@ -311,13 +311,12 @@ def list_to_plain(k):
+ def list_to_str(k):
+     if not k:
+         return ""
+-    elif len(k) == 1:
+-        return str(k[0])
+-    elif LIST_ITEMS:
+-        k = k[: int(LIST_ITEMS)]
+-        return " ".join(f"{elem}," for elem in k)[:-1] + " ..."
+-    else:
+-        return " ".join(f"{elem}," for elem in k)[:-1]
++    items = [str(item) for item in k]
++    shown = items[: int(LIST_ITEMS)] if LIST_ITEMS else items
++    text = ", ".join(shown)
++    if len(shown) < len(items):
++        text += " ..."
++    return text
+ 
+ 
+ def list_to_hash(k, flagg=False, emoji=False):
+@@ -442,117 +441,32 @@ async def imdb_callback(_, query):
+             tagline_parts.append(f"<b>{certificate}</b>")
+         tagline = " | ".join(tagline_parts)
+ 
+-        all_images = [poster] if poster else []
+-        seen = set()
+-        if poster:
+-            seen.add(poster)
+-        try:
+-            gallery = await sync_to_async(
+-                get_media_gallery, data[3], locale="en"
+-            )
+-            if gallery and gallery.items:
+-                for item in gallery.items[:5]:
+-                    img_url = item.url
+-                    if img_url and img_url not in seen:
+-                        seen.add(img_url)
+-                        all_images.append(img_url)
+-        except Exception:
+-            pass
+-
+-        prod_html = ""
+-        if production_companies:
+-            prod_items = "".join(
+-                f"<li>{p}</li>" for p in production_companies[:6]
+-            )
+-            prod_html = f"""
+-<details>
+-<summary>Production companies</summary>
+-<ul>{prod_items}</ul>
+-</details>"""
+-
+-        ratings_rows = ""
+-        if rating and rating != "N/A":
+-            ratings_rows += f"<tr><td>IMDb</td><td>{rating} ({votes} votes)</td></tr>"
+-        if metascore:
+-            ratings_rows += f"<tr><td>Metascore</td><td>{metascore}/100</td></tr>"
+-        ratings_table = ""
+-        if ratings_rows:
+-            ratings_table = f"""
+-<table bordered striped>
+-<caption>Ratings</caption>
+-<tr><th>Source</th><th>Score</th></tr>
+-{ratings_rows}
+-</table>"""
+-
+-        info_rows = ""
+-        if genres_plain and genres_plain != "N/A":
+-            info_rows += f"<tr><td><b>Genres</b></td><td>{genres_plain}</td></tr>"
+         rel = " | ".join(filter(None, [release_date, release_country]))
+-        if rel:
+-            info_rows += f"<tr><td><b>Release</b></td><td>{rel}</td></tr>"
+-        if countries_plain and countries_plain != "N/A":
+-            info_rows += f"<tr><td><b>Countries</b></td><td>{countries_plain}</td></tr>"
+-        if languages_plain and languages_plain != "N/A":
+-            info_rows += f"<tr><td><b>Languages</b></td><td>{languages_plain}</td></tr>"
+-        info_table = ""
+-        if info_rows:
+-            info_table = f"""
+-<table striped>
+-<caption>Info</caption>
+-{info_rows}
+-</table>"""
+ 
+-        plot_lines = plot_full.split("\n") if plot_full else [""]
+-        plot_formatted = "\n".join(f"> {line}" for line in plot_lines)
+-
+-        credits_items = ""
++        credits_lines = []
+         if director and director != "N/A":
+-            credits_items += f"<li><b>Director</b> — {director}</li>"
++            credits_lines.append(f"• <b>Director</b> — {director}")
+         if creators and creators != "N/A":
+-            credits_items += f"<li><b>Creators</b> — {creators}</li>"
++            credits_lines.append(f"• <b>Creators</b> — {creators}")
+         if writer and writer != "N/A":
+-            credits_items += f"<li><b>Writers</b> — {writer}</li>"
++            credits_lines.append(f"• <b>Writers</b> — {writer}")
+         if cast and cast != "N/A":
+-            credits_items += f"<li><b>Stars</b> — {cast}</li>"
+-        credits_html = ""
+-        if credits_items:
+-            credits_html = f"""
+-<h3>Credits</h3>
+-<ul>{credits_items}</ul>"""
+-
+-        box_office_rows = ""
+-        if budget:
+-            box_office_rows += f"<tr><td><b>Budget</b></td><td><code>{budget}</code></td></tr>"
+-        if box_opening:
+-            box_office_rows += f"<tr><td><b>Opening Weekend</b></td><td><code>{box_opening}</code></td></tr>"
+-        if box_domestic:
+-            box_office_rows += f"<tr><td><b>Domestic</b></td><td><code>{box_domestic}</code></td></tr>"
+-        if box_office and box_office != "N/A":
+-            box_office_rows += f"<tr><td><b>Worldwide</b></td><td><code>{box_office}</code></td></tr>"
+-        box_office_table = ""
+-        if box_office_rows:
+-            box_office_table = f"""
+-<table bordered striped>
+-<caption>Box Office</caption>
+-{box_office_rows}
+-</table>"""
+-
+-        keywords_html = ""
+-        if keywords:
+-            kw_items = "".join(
+-                f"<li><code>{kw.strip()}</code></li>"
+-                for kw in keywords.split(" · ")[:10]
+-                if kw.strip()
+-            )
+-            keywords_html = f"""
+-<details>
+-<summary>Keywords</summary>
+-<ul>{kw_items}</ul>
+-</details>"""
++            credits_lines.append(f"• <b>Stars</b> — {cast}")
++        credits_text = (
++            "<b>👥 Credits</b>\n" + "\n".join(credits_lines) if credits_lines else ""
++        )
+ 
+         template = Config.IMDB_TEMPLATE
+         if template:
+-            cap = template.format(**{**imdb, **locals()})
++            cap = template.format(
++                **{
++                    **imdb,
++                    "year_text": year_text,
++                    "tagline": tagline,
++                    "rel": rel,
++                    "credits": credits_text,
++                }
++            )
+             if poster:
+                 try:
+                     await TgClient.bot.send_photo(
+@@ -592,7 +506,7 @@ async def imdb_callback(_, query):
+                 _line("🗣 Languages", languages_plain),
+                 "",
+                 f"<b>📖 Plot</b>\n<blockquote>{plot_full}</blockquote>" if plot_full != "N/A" else "",
+-                credits_html.replace("<h3>Credits</h3>\n<ul>", "<b>👥 Credits</b>\n").replace("</ul>", "").replace("<li>", "• ").replace("</li>", "\n") if credits_html else "",
++                credits_text,
+                 _line("🏢 Production", ", ".join(production_companies[:6])),
+                 _line("💰 Worldwide", box_office),
+                 _line("🔗 IMDb", f'<a href="{url}">Open IMDb</a>'),
+diff --git a/bot/modules/poster.py b/bot/modules/poster.py
+index 75f3c1a..9a346b5 100644
+--- a/bot/modules/poster.py
++++ b/bot/modules/poster.py
+@@ -222,5 +222,5 @@ async def poster(_, message):
+     return await send_message(
+         message,
+         text,
+-        reply_markup=buttons.build_menu(2),
++        buttons.build_menu(2),
+     )
+diff --git a/bot/modules/services.py b/bot/modules/services.py
+index 07f88a3..9fe31c0 100644
+--- a/bot/modules/services.py
++++ b/bot/modules/services.py
+@@ -4,7 +4,6 @@ from uuid import uuid4
+ from re import match
+ 
+ from aiofiles import open as aiopen
+-from cloudscraper import create_scraper
+ from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+ from pyrogram.enums import ButtonStyle
+ 
+@@ -81,16 +80,10 @@ async def start(_, message):
+             cmd=BotCommands.HelpCommand[0],
+         )
+         await send_message(message, start_string, reply_markup)
+-    elif Config.BOT_PM:
+-        await send_message(
+-            message,
+-            "<i>Welcome to Mega Renamer Bot!....</i>",
+-            reply_markup,
+-        )
+     else:
+         await send_message(
+             message,
+-            "<i>Bot can rename File(s), Folder(s) in MEGA Account within Seconds.\n\n⚠️ You Are not authorized user!</i>",
++            "<i>⚠️ You are not an authorized user!\n\nAsk the owner to authorize you or this chat.</i>",
+             reply_markup,
+         )
+     await database.set_pm_users(userid)
+@@ -165,7 +158,6 @@ async def log(_, message):
+     uid = message.from_user.id
+     buttons = ButtonMaker()
+     buttons.data_button("Log Disp", f"log {uid} disp", style=ButtonStyle.PRIMARY)
+-    buttons.data_button("Web Log", f"log {uid} web", style=ButtonStyle.PRIMARY)
+     buttons.data_button("Close", f"log {uid} close", style=ButtonStyle.DANGER)
+     await send_file(message, "log.txt", buttons=buttons.build_menu(2))
+ 
+@@ -219,42 +211,3 @@ async def log_cb(_, query):
+ 
+         except Exception as err:
+             LOGGER.error(f"TG Log Display : {str(err)}")
+-
+-    elif data[2] == "web":
+-        boundary = "R1eFDeaC554BUkLF"
+-
+-        headers = {
+-            "Content-Type": f"multipart/form-data; boundary=----WebKitFormBoundary{boundary}",
+-            "Origin": "https://spaceb.in",
+-            "Referer": "https://spaceb.in/",
+-            "sec-ch-ua": '"Not-A.Brand";v="99", "Chromium";v="124"',
+-            "sec-ch-ua-mobile": "?1",
+-            "sec-ch-ua-platform": '"Android"',
+-            "Sec-Fetch-Dest": "document",
+-            "Sec-Fetch-Mode": "navigate",
+-            "Sec-Fetch-Site": "same-origin",
+-            "Sec-Fetch-User": "?1",
+-            "Upgrade-Insecure-Requests": "1",
+-            "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+-        }
+-
+-        async with aiopen("log.txt", "r") as f:
+-            content = await f.read()
+-
+-        data = (
+-            f"------WebKitFormBoundary{boundary}\r\n"
+-            f'Content-Disposition: form-data; name="content"\r\n\r\n'
+-            f"{content}\r\n"
+-            f"------WebKitFormBoundary{boundary}--\r\n"
+-        )
+-
+-        cget = create_scraper().request
+-        resp = cget("POST", "https://spaceb.in/", headers=headers, data=data)
+-
+-        if resp.status_code == 200:
+-            await query.answer("Generating..")
+-            btn = ButtonMaker()
+-            btn.url_button("📨 Web Paste (SB)", resp.url)
+-            await edit_reply_markup(message, btn.build_menu(1))
+-        else:
+-            await query.answer("Web Paste Failed ! Check Logs", show_alert=True)
+diff --git a/bot/modules/stats.py b/bot/modules/stats.py
+index ba671cd..96bb31d 100644
+--- a/bot/modules/stats.py
++++ b/bot/modules/stats.py
+@@ -4,6 +4,7 @@ from re import search as research
+ from time import time
+ 
+ from aiofiles.os import path as aiopath
++from niquests import AsyncSession
+ from psutil import (
+     Process,
+     boot_time,
+@@ -45,6 +46,36 @@ commands = {
+ }
+ 
+ 
++LATEST_VERSION_TTL = 300
++
++
++async def get_latest_version():
++    cached = bot_cache.get("latest_version")
++    if cached and time() - cached[0] < LATEST_VERSION_TTL:
++        return cached[1]
++    url = (
++        "https://raw.githubusercontent.com/ImKrishana/Poster-Scraper-Bot/"
++        f"{Config.UPSTREAM_BRANCH}/bot/version.py"
++    )
++    version = "N/A"
++    try:
++        async with AsyncSession(timeout=10) as client:
++            response = await client.get(url)
++        if response.status_code == 200:
++            parts = [
++                research(rf'{name}\s*=\s*"([^"]*)"', response.text)
++                for name in ("MAJOR", "MINOR", "PATCH", "STATE")
++            ]
++            if all(parts):
++                major, minor, patch, state = (part.group(1) for part in parts)
++                version = f"v{major}.{minor}.{patch}-{state}"
++    except Exception as e:
++        LOGGER.error(f"Latest version check failed: {e}")
++    if version != "N/A":
++        bot_cache["latest_version"] = (time(), version)
++    return version
++
++
+ async def get_stats(event, key="home"):
+     user_id = event.from_user.id
+     btns = ButtonMaker()
+@@ -114,12 +145,7 @@ async def get_stats(event, key="home"):
+                     "git log -1 --pretty=format:'<code>%s</code> <b>By</b> %an'", True
+                 )
+             )[0]
+-        official_v = (
+-            await cmd_exec(
+-                f"curl -o latestversion.py https://raw.githubusercontent.com/ImKrishana/Poster-Scraper-Bot/{Config.UPSTREAM_BRANCH}/bot/version.py -s && python3 latestversion.py && rm latestversion.py",
+-                True,
+-            )
+-        )[0]
++        official_v = await get_latest_version()
+         msg = f"""⌬ <b><i>Repo Statistics :</i></b>
+ │
+ ┟ <b>Bot Updated :</b> {last_commit}
+@@ -198,7 +224,7 @@ async def stats_pages(_, query):
+         await query.answer()
+         await delete_message(message, message.reply_to_message)
+     elif data[2] == "killproc":
+-        if data[2] == "systasks" and not await CustomFilters.owner(_, query):
++        if not await CustomFilters.owner(_, query):
+             await query.answer("Sorry! You cannot Kill System Tasks!", show_alert=True)
+             return
+         pid = int(data[3])
+diff --git a/bot/modules/tmdb.py b/bot/modules/tmdb.py
+index 2d2a18a..0b742e7 100644
+--- a/bot/modules/tmdb.py
++++ b/bot/modules/tmdb.py
+@@ -394,6 +394,6 @@ async def tmdb(_, message):
+             LOGGER.exception("Failed to edit TMDB waiting message")
+ 
+     try:
+-        return await send_message(message, text, reply_markup=buttons.build_menu(2))
++        return await send_message(message, text, buttons.build_menu(2))
+     except Exception:
+         LOGGER.exception("Unexpected TMDB command failure while sending final message")
+diff --git a/cron_boot.py b/cron_boot.py
+index 530dd5d..d9f185c 100644
+--- a/cron_boot.py
++++ b/cron_boot.py
+@@ -15,7 +15,7 @@ PORT = getenv("PORT", None)
+ if PORT is not None and BASE_URL is not None:
+     while True:
+         try:
+-            rget(BASE_URL).status_code
++            rget(BASE_URL, timeout=15).status_code
+             sleep(600)
+         except Exception as e:
+             logerror(f"cron_boot.py: {e}")
+diff --git a/requirements.txt b/requirements.txt
+index 5866ff9..078afe5 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -25,4 +25,3 @@ tgcrypto
+ uvicorn
+ uvloop
+ wzgram
+-niquests
+diff --git a/start.sh b/start.sh
+index 99ba072..7582ff7 100644
+--- a/start.sh
++++ b/start.sh
+@@ -1,4 +1,5 @@
+ #!/bin/bash
+ 
+ python3 update.py
++python3 cron_boot.py &
+ exec python3 -m bot
+diff --git a/update.py b/update.py
+index 15e11ef..6aa59f2 100644
+--- a/update.py
++++ b/update.py
+@@ -23,6 +23,7 @@ _VAR_LIST = [
+     "BASE_URL",
+     "UPSTREAM_REPO",
+     "UPSTREAM_BRANCH",
++    "UPDATE_PKGS",
+ ]
+ 
+ 
+@@ -80,7 +81,7 @@ async def _fetch_db_config(database_url, db_part, collection="config"):
+         from pymongo.server_api import ServerApi
+     conn = AsyncMongoClient(database_url, server_api=ServerApi("1"))
+     try:
+-        return await conn.wzmlx.settings[collection].find_one(
++        return await conn.flashmirror.settings[collection].find_one(
+             {"_id": db_part}, {"_id": 0}
+         )
+     except Exception as e:
+@@ -164,16 +165,32 @@ def _run_update(upstream_repo, upstream_branch, version):
+     )
+ 
+ 
+-def _update_packages():
+-    scall("uv pip install -U -r requirements.txt", shell=True)
+-    _LOGGER.info("Successfully Updated all the Packages!")
++def _to_bool(value, default=False):
++    if isinstance(value, bool):
++        return value
++    if value is None:
++        return default
++    return str(value).strip().lower() in ("true", "1", "yes")
++
++
++def _update_packages(upgrade):
++    flag = "-U " if upgrade else ""
++    result = scall(f"uv pip install {flag}-r requirements.txt", shell=True)
++    if result == 0:
++        _LOGGER.info(
++            "Successfully Updated all the Packages!"
++            if upgrade
++            else "Requirements are satisfied!"
++        )
++    else:
++        _LOGGER.error("Package installation failed, continuing with installed packages")
+ 
+ 
+ def _cleanup():
+     for d in ["gen_scripts", ".github"]:
+         if isdir(d):
+             rmtree(d, ignore_errors=True)
+-    for f in ["README.md", "LICENSE", "Dockerfile", "docker-compose.yml"]:
++    for f in ["README.md", "Dockerfile", "docker-compose.yml"]:
+         if path.exists(f):
+             remove(f)
+ 
+@@ -188,10 +205,10 @@ def main():
+         exit(1)
+     _fetch_config_from_db(config_file, _db_partition_id(bot_token.split(":", 1)[0]))
+     upstream_repo = config_file.get("UPSTREAM_REPO", "").strip()
+-    upstream_branch = config_file.get("UPSTREAM_BRANCH", "").strip() or "wzv3"
++    upstream_branch = config_file.get("UPSTREAM_BRANCH", "").strip() or "main"
+     _run_update(upstream_repo, upstream_branch, version)
+     _cleanup()
+-    _update_packages()
++    _update_packages(_to_bool(config_file.get("UPDATE_PKGS")))
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/web/wserver.py b/web/wserver.py
+index c168cfb..4aa7c2a 100644
+--- a/web/wserver.py
++++ b/web/wserver.py
+@@ -3,15 +3,19 @@ from uvloop import install
+ 
+ install()
+ 
++from html import escape
+ from logging import INFO, WARNING, FileHandler, StreamHandler, basicConfig, getLogger
+ 
+ from fastapi import FastAPI, Request
+ from fastapi.responses import HTMLResponse
+ from fastapi.templating import Jinja2Templates
++from starlette.exceptions import HTTPException as StarletteHTTPException
+ 
+ getLogger("httpx").setLevel(WARNING)
+ getLogger("aiohttp").setLevel(WARNING)
+ 
++LOGGER = getLogger(__name__)
++
+ app = FastAPI()
+ 
+ templates = Jinja2Templates(directory="web/templates/")
+@@ -28,9 +32,16 @@ basicConfig(
+ async def homepage(request: Request):
+     return templates.TemplateResponse(request, "landing.html")
+ 
+-@app.exception_handler(Exception)
+-async def page_not_found(_, exc):
++@app.exception_handler(StarletteHTTPException)
++async def http_error(_, exc):
+     return HTMLResponse(
+-        f"<h1>404: Task not found! Mostly wrong input. <br><br>Error: {exc}</h1>",
+-        status_code=404,
++        f"<h1>{exc.status_code}: {escape(str(exc.detail))}</h1>",
++        status_code=exc.status_code,
++        headers=getattr(exc, "headers", None),
+     )
++
++
++@app.exception_handler(Exception)
++async def server_error(_, exc):
++    LOGGER.error(f"wserver: {exc}", exc_info=exc)
++    return HTMLResponse("<h1>500: Internal Server Error</h1>", status_code=500)
