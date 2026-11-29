@@ -1,3 +1,4 @@
+from functools import wraps
 from time import time
 from uuid import uuid4
 
@@ -6,12 +7,13 @@ from pyrogram.errors import ChannelInvalid, PeerIdInvalid, RPCError, UserNotPart
 
 from ..ext_utils.links_utils import encode_slink
 
-from ... import LOGGER, user_data
+from ... import LOGGER, sudo_users, user_data
 from ...core.config_manager import Config
 from ...core.tg_client import TgClient
 from ..ext_utils.shortener_utils import short_url
 from ..ext_utils.status_utils import get_readable_time
 from .button_build import ButtonMaker
+from .message_utils import send_message
 
 
 async def chat_info(channel_id):
@@ -77,10 +79,11 @@ async def check_botpm(message, button=None):
 
 
 async def verify_token(user_id, button=None):
-    if not Config.VERIFY_TIMEOUT or bool(
-        user_id == Config.OWNER_ID
-        or user_id in user_data
-        and user_data[user_id].get("is_sudo")
+    if (
+        not Config.VERIFY_TIMEOUT
+        or user_id == Config.OWNER_ID
+        or user_id in sudo_users
+        or user_data.get(user_id, {}).get("SUDO")
     ):
         return None, button
     user_data.setdefault(user_id, {})
@@ -115,3 +118,17 @@ async def verify_token(user_id, button=None):
             button,
         )
     return None, button
+
+
+def verified(func):
+    @wraps(func)
+    async def wrapper(client, message):
+        user = message.from_user or message.sender_chat
+        if user is None:
+            return await func(client, message)
+        text, button = await verify_token(user.id)
+        if text:
+            return await send_message(message, text, button.build_menu(1))
+        return await func(client, message)
+
+    return wrapper

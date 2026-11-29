@@ -8,6 +8,7 @@ from ..core.config_manager import Config
 from ..helper.ext_utils.help_messages import BOT_COMMANDS
 from ..helper.telegram_helper.bot_commands import BotCommands
 from ..helper.telegram_helper.filters import CustomFilters
+from ..helper.telegram_helper.tg_utils import verified
 from ..modules import *
 from .tg_client import TgClient
 
@@ -15,7 +16,7 @@ from .tg_client import TgClient
 async def add_handlers():
     TgClient.bot.add_handler(
         MessageHandler(
-            search,
+            verified(search),
             filters=command(BotCommands.SearchCommand, case_sensitive=True)
             & CustomFilters.authorized,
         )
@@ -25,7 +26,7 @@ async def add_handlers():
     )
     TgClient.bot.add_handler(
         MessageHandler(
-            overlap,
+            verified(overlap),
             filters=command(BotCommands.OverlapCommand, case_sensitive=True)
             & CustomFilters.authorized,
         )
@@ -125,7 +126,7 @@ async def add_handlers():
 
     TgClient.bot.add_handler(
         MessageHandler(
-            ping,
+            verified(ping),
             filters=command(BotCommands.PingCommand, case_sensitive=True)
             & CustomFilters.authorized,
         )
@@ -133,7 +134,7 @@ async def add_handlers():
 
     TgClient.bot.add_handler(
         MessageHandler(
-            poster,
+            verified(poster),
             filters=command(BotCommands.PosterCommand, case_sensitive=True)
             & CustomFilters.authorized,
         )
@@ -141,7 +142,7 @@ async def add_handlers():
 
     TgClient.bot.add_handler(
         MessageHandler(
-            bypass,
+            verified(bypass),
             filters=command(BotCommands.BypassCommand, case_sensitive=True)
             & CustomFilters.authorized,
         )
@@ -149,7 +150,7 @@ async def add_handlers():
 
     TgClient.bot.add_handler(
         MessageHandler(
-            tmdb,
+            verified(tmdb),
             filters=command(BotCommands.TmdbCommand, case_sensitive=True)
             & CustomFilters.authorized,
         )
@@ -157,7 +158,7 @@ async def add_handlers():
 
     TgClient.bot.add_handler(
         MessageHandler(
-            imdb_search,
+            verified(imdb_search),
             filters=command(BotCommands.ImdbCommand, case_sensitive=True)
             & CustomFilters.authorized,
         )
@@ -165,7 +166,7 @@ async def add_handlers():
 
     TgClient.bot.add_handler(
         MessageHandler(
-            anime_command,
+            verified(anime_command),
             filters=command(BotCommands.AnimeCommand, case_sensitive=True)
             & CustomFilters.authorized,
         )
@@ -173,7 +174,7 @@ async def add_handlers():
 
     TgClient.bot.add_handler(
         MessageHandler(
-            character_command,
+            verified(character_command),
             filters=command(BotCommands.CharacterCommand, case_sensitive=True)
             & CustomFilters.authorized,
         )
@@ -181,7 +182,7 @@ async def add_handlers():
 
     TgClient.bot.add_handler(
         MessageHandler(
-            manga_command,
+            verified(manga_command),
             filters=command(BotCommands.MangaCommand, case_sensitive=True)
             & CustomFilters.authorized,
         )
@@ -189,7 +190,7 @@ async def add_handlers():
 
     TgClient.bot.add_handler(
         MessageHandler(
-            animehelp_command,
+            verified(animehelp_command),
             filters=command(BotCommands.AnimeHelpCommand, case_sensitive=True)
             & CustomFilters.authorized,
         )
@@ -209,7 +210,7 @@ async def add_handlers():
 
     TgClient.bot.add_handler(
         MessageHandler(
-            bot_help,
+            verified(bot_help),
             filters=command(BotCommands.HelpCommand, case_sensitive=True)
             & CustomFilters.authorized,
         )
@@ -217,7 +218,7 @@ async def add_handlers():
 
     TgClient.bot.add_handler(
         MessageHandler(
-            bot_stats,
+            verified(bot_stats),
             filters=command(BotCommands.StatsCommand, case_sensitive=True)
             & CustomFilters.authorized,
         )

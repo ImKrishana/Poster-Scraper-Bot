@@ -3,7 +3,7 @@ from pyrogram import raw
 from pyrogram.enums import ButtonStyle
 from re import IGNORECASE, findall, search
 
-from imdbio import search_title, get_movie, get_akas, get_media_gallery
+from imdbio import search_title, get_movie, get_akas
 from pycountry import countries as conn
 from pyrogram.errors import MediaEmpty, PhotoInvalidDimensions, WebpageMediaEmpty
 from pyrogram.types import ReplyParameters
@@ -311,13 +311,12 @@ def list_to_plain(k):
 def list_to_str(k):
     if not k:
         return ""
-    elif len(k) == 1:
-        return str(k[0])
-    elif LIST_ITEMS:
-        k = k[: int(LIST_ITEMS)]
-        return " ".join(f"{elem}," for elem in k)[:-1] + " ..."
-    else:
-        return " ".join(f"{elem}," for elem in k)[:-1]
+    items = [str(item) for item in k]
+    shown = items[: int(LIST_ITEMS)] if LIST_ITEMS else items
+    text = ", ".join(shown)
+    if len(shown) < len(items):
+        text += " ..."
+    return text
 
 
 def list_to_hash(k, flagg=False, emoji=False):
@@ -442,117 +441,32 @@ async def imdb_callback(_, query):
             tagline_parts.append(f"<b>{certificate}</b>")
         tagline = " | ".join(tagline_parts)
 
-        all_images = [poster] if poster else []
-        seen = set()
-        if poster:
-            seen.add(poster)
-        try:
-            gallery = await sync_to_async(
-                get_media_gallery, data[3], locale="en"
-            )
-            if gallery and gallery.items:
-                for item in gallery.items[:5]:
-                    img_url = item.url
-                    if img_url and img_url not in seen:
-                        seen.add(img_url)
-                        all_images.append(img_url)
-        except Exception:
-            pass
-
-        prod_html = ""
-        if production_companies:
-            prod_items = "".join(
-                f"<li>{p}</li>" for p in production_companies[:6]
-            )
-            prod_html = f"""
-<details>
-<summary>Production companies</summary>
-<ul>{prod_items}</ul>
-</details>"""
-
-        ratings_rows = ""
-        if rating and rating != "N/A":
-            ratings_rows += f"<tr><td>IMDb</td><td>{rating} ({votes} votes)</td></tr>"
-        if metascore:
-            ratings_rows += f"<tr><td>Metascore</td><td>{metascore}/100</td></tr>"
-        ratings_table = ""
-        if ratings_rows:
-            ratings_table = f"""
-<table bordered striped>
-<caption>Ratings</caption>
-<tr><th>Source</th><th>Score</th></tr>
-{ratings_rows}
-</table>"""
-
-        info_rows = ""
-        if genres_plain and genres_plain != "N/A":
-            info_rows += f"<tr><td><b>Genres</b></td><td>{genres_plain}</td></tr>"
         rel = " | ".join(filter(None, [release_date, release_country]))
-        if rel:
-            info_rows += f"<tr><td><b>Release</b></td><td>{rel}</td></tr>"
-        if countries_plain and countries_plain != "N/A":
-            info_rows += f"<tr><td><b>Countries</b></td><td>{countries_plain}</td></tr>"
-        if languages_plain and languages_plain != "N/A":
-            info_rows += f"<tr><td><b>Languages</b></td><td>{languages_plain}</td></tr>"
-        info_table = ""
-        if info_rows:
-            info_table = f"""
-<table striped>
-<caption>Info</caption>
-{info_rows}
-</table>"""
 
-        plot_lines = plot_full.split("\n") if plot_full else [""]
-        plot_formatted = "\n".join(f"> {line}" for line in plot_lines)
-
-        credits_items = ""
+        credits_lines = []
         if director and director != "N/A":
-            credits_items += f"<li><b>Director</b> — {director}</li>"
+            credits_lines.append(f"• <b>Director</b> — {director}")
         if creators and creators != "N/A":
-            credits_items += f"<li><b>Creators</b> — {creators}</li>"
+            credits_lines.append(f"• <b>Creators</b> — {creators}")
         if writer and writer != "N/A":
-            credits_items += f"<li><b>Writers</b> — {writer}</li>"
+            credits_lines.append(f"• <b>Writers</b> — {writer}")
         if cast and cast != "N/A":
-            credits_items += f"<li><b>Stars</b> — {cast}</li>"
-        credits_html = ""
-        if credits_items:
-            credits_html = f"""
-<h3>Credits</h3>
-<ul>{credits_items}</ul>"""
-
-        box_office_rows = ""
-        if budget:
-            box_office_rows += f"<tr><td><b>Budget</b></td><td><code>{budget}</code></td></tr>"
-        if box_opening:
-            box_office_rows += f"<tr><td><b>Opening Weekend</b></td><td><code>{box_opening}</code></td></tr>"
-        if box_domestic:
-            box_office_rows += f"<tr><td><b>Domestic</b></td><td><code>{box_domestic}</code></td></tr>"
-        if box_office and box_office != "N/A":
-            box_office_rows += f"<tr><td><b>Worldwide</b></td><td><code>{box_office}</code></td></tr>"
-        box_office_table = ""
-        if box_office_rows:
-            box_office_table = f"""
-<table bordered striped>
-<caption>Box Office</caption>
-{box_office_rows}
-</table>"""
-
-        keywords_html = ""
-        if keywords:
-            kw_items = "".join(
-                f"<li><code>{kw.strip()}</code></li>"
-                for kw in keywords.split(" · ")[:10]
-                if kw.strip()
-            )
-            keywords_html = f"""
-<details>
-<summary>Keywords</summary>
-<ul>{kw_items}</ul>
-</details>"""
+            credits_lines.append(f"• <b>Stars</b> — {cast}")
+        credits_text = (
+            "<b>👥 Credits</b>\n" + "\n".join(credits_lines) if credits_lines else ""
+        )
 
         template = Config.IMDB_TEMPLATE
         if template:
-            cap = template.format(**{**imdb, **locals()})
+            cap = template.format(
+                **{
+                    **imdb,
+                    "year_text": year_text,
+                    "tagline": tagline,
+                    "rel": rel,
+                    "credits": credits_text,
+                }
+            )
             if poster:
                 try:
                     await TgClient.bot.send_photo(
@@ -592,7 +506,7 @@ async def imdb_callback(_, query):
                 _line("🗣 Languages", languages_plain),
                 "",
                 f"<b>📖 Plot</b>\n<blockquote>{plot_full}</blockquote>" if plot_full != "N/A" else "",
-                credits_html.replace("<h3>Credits</h3>\n<ul>", "<b>👥 Credits</b>\n").replace("</ul>", "").replace("<li>", "• ").replace("</li>", "\n") if credits_html else "",
+                credits_text,
                 _line("🏢 Production", ", ".join(production_companies[:6])),
                 _line("💰 Worldwide", box_office),
                 _line("🔗 IMDb", f'<a href="{url}">Open IMDb</a>'),

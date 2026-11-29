@@ -4,7 +4,6 @@ from uuid import uuid4
 from re import match
 
 from aiofiles import open as aiopen
-from cloudscraper import create_scraper
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from pyrogram.enums import ButtonStyle
 
@@ -81,16 +80,10 @@ async def start(_, message):
             cmd=BotCommands.HelpCommand[0],
         )
         await send_message(message, start_string, reply_markup)
-    elif Config.BOT_PM:
-        await send_message(
-            message,
-            "<i>Welcome to Mega Renamer Bot!....</i>",
-            reply_markup,
-        )
     else:
         await send_message(
             message,
-            "<i>Bot can rename File(s), Folder(s) in MEGA Account within Seconds.\n\n⚠️ You Are not authorized user!</i>",
+            "<i>⚠️ You are not an authorized user!\n\nAsk the owner to authorize you or this chat.</i>",
             reply_markup,
         )
     await database.set_pm_users(userid)
@@ -165,7 +158,6 @@ async def log(_, message):
     uid = message.from_user.id
     buttons = ButtonMaker()
     buttons.data_button("Log Disp", f"log {uid} disp", style=ButtonStyle.PRIMARY)
-    buttons.data_button("Web Log", f"log {uid} web", style=ButtonStyle.PRIMARY)
     buttons.data_button("Close", f"log {uid} close", style=ButtonStyle.DANGER)
     await send_file(message, "log.txt", buttons=buttons.build_menu(2))
 
@@ -219,42 +211,3 @@ async def log_cb(_, query):
 
         except Exception as err:
             LOGGER.error(f"TG Log Display : {str(err)}")
-
-    elif data[2] == "web":
-        boundary = "R1eFDeaC554BUkLF"
-
-        headers = {
-            "Content-Type": f"multipart/form-data; boundary=----WebKitFormBoundary{boundary}",
-            "Origin": "https://spaceb.in",
-            "Referer": "https://spaceb.in/",
-            "sec-ch-ua": '"Not-A.Brand";v="99", "Chromium";v="124"',
-            "sec-ch-ua-mobile": "?1",
-            "sec-ch-ua-platform": '"Android"',
-            "Sec-Fetch-Dest": "document",
-            "Sec-Fetch-Mode": "navigate",
-            "Sec-Fetch-Site": "same-origin",
-            "Sec-Fetch-User": "?1",
-            "Upgrade-Insecure-Requests": "1",
-            "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
-        }
-
-        async with aiopen("log.txt", "r") as f:
-            content = await f.read()
-
-        data = (
-            f"------WebKitFormBoundary{boundary}\r\n"
-            f'Content-Disposition: form-data; name="content"\r\n\r\n'
-            f"{content}\r\n"
-            f"------WebKitFormBoundary{boundary}--\r\n"
-        )
-
-        cget = create_scraper().request
-        resp = cget("POST", "https://spaceb.in/", headers=headers, data=data)
-
-        if resp.status_code == 200:
-            await query.answer("Generating..")
-            btn = ButtonMaker()
-            btn.url_button("📨 Web Paste (SB)", resp.url)
-            await edit_reply_markup(message, btn.build_menu(1))
-        else:
-            await query.answer("Web Paste Failed ! Check Logs", show_alert=True)

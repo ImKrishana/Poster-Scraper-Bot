@@ -18,7 +18,6 @@ class BotCommands:
         "Help": ["help", "h"],
         "Stats": ["stats", "st"],
         "Log": ["log"],
-        "Users": ["users"],
         "Authorize": ["authorize", "a"],
         "UnAuthorize": ["unauthorize", "ua"],
         "AddSudo": ["addsudo", "as"],

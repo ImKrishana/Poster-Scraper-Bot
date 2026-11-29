@@ -394,6 +394,6 @@ async def tmdb(_, message):
             LOGGER.exception("Failed to edit TMDB waiting message")
 
     try:
-        return await send_message(message, text, reply_markup=buttons.build_menu(2))
+        return await send_message(message, text, buttons.build_menu(2))
     except Exception:
         LOGGER.exception("Unexpected TMDB command failure while sending final message")
