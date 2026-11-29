@@ -222,5 +222,5 @@ async def poster(_, message):
     return await send_message(
         message,
         text,
-        reply_markup=buttons.build_menu(2),
+        buttons.build_menu(2),
     )

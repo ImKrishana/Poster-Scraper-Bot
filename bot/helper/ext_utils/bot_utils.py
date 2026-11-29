@@ -6,8 +6,9 @@ from asyncio import (
 )
 from asyncio.subprocess import PIPE
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from functools import partial, wraps
-from httpx import AsyncClient
+from niquests import AsyncSession
 from aiofiles import open as aiopen
 from aiofiles.os import mkdir
 from aiofiles.os import path as aiopath
@@ -36,22 +37,6 @@ class SetInterval:
 
     def cancel(self):
         self.task.cancel()
-
-
-def _build_command_usage(help_dict, command_key):
-    buttons = ButtonMaker()
-    cmd_list = list(help_dict.keys())[1:]
-    temp_store = []
-    cmd_pages = [cmd_list[i : i + 10] for i in range(0, len(cmd_list), 10)]
-    for i in range(1, len(cmd_pages) + 1):
-        for name in cmd_pages[i]:
-            buttons.data_button(name, f"help {command_key} {name}")
-        buttons.data_button("Prev", f"help pre {command_key} {i - 1}")
-        buttons.data_button("Next", f"help nex {command_key} {i + 1}")
-        buttons.data_button("Close", "help close", "footer")
-        temp_store.append(buttons.build_menu(2))
-    COMMAND_USAGE[command_key] = [help_dict["main"], *temp_store]
-    buttons.reset()
 
 
 def _build_command_usage(help_dict, command_key):
@@ -182,7 +167,7 @@ class GitInfo:
             url = (await cmd_exec(["git", "remote", "get-url", "origin"]))[0]
             if url.startswith("https://") and "@" in url:
                 url = "https://" + url.split("@", 1)[1]
-            self._repo_url = url.rstrip(".git")
+            self._repo_url = url.removesuffix(".git")
         except Exception:
             self._repo_url = ""
         try:
@@ -235,8 +220,13 @@ async def download_image_url(url):
     image_name = url.split("/")[-1].split("?")[0]
     des_dir = ospath.join(path, image_name)
     try:
-        async with AsyncSession(headers={"User-Agent": "Mozilla/5.0"}) as client:
-            resp = await client.get(url, allow_redirects=True, timeout=15)
+        async with AsyncSession() as client:
+            resp = await client.get(
+                url,
+                headers={"User-Agent": "Mozilla/5.0"},
+                allow_redirects=True,
+                timeout=15,
+            )
             if resp.status_code == 200:
                 async with aiopen(des_dir, "wb") as f:
                     await f.write(resp.content)

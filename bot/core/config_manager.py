@@ -14,6 +14,7 @@ class Config:
     SUDO_USERS = ""
     PUBLIC_MODE = True
     VERIFY_TIMEOUT = 0
+    LOGIN_PASS = ""
 
     DATABASE_URL = ""
 
@@ -27,7 +28,6 @@ class Config:
     TIMEZONE = "Asia/Kolkata"
 
     TMDB_ACCESS_TOKEN = ""
-    IMDB_TEMPLATE = ""
     POSTER_API_URL = "https://thezakeapi.vercel.app"
     POSTER_API_TOKEN = "thezake"
     BYPASS_API = "https://thezake.vercel.app"
@@ -37,7 +37,7 @@ class Config:
 
     UPSTREAM_REPO = "https://github.com/ImKrishana/Poster-Scraper-Bot"
     UPSTREAM_BRANCH = "main"
-    UPDATE_PKGS = True
+    UPDATE_PKGS = False
 
     @classmethod
     def get(cls, key):
@@ -72,20 +72,20 @@ class Config:
             settings = None
 
         if settings:
+            valid = cls.get_all()
             for attr in dir(settings):
-                if hasattr(cls, attr):
-                    value = getattr(settings, attr)
+                if attr not in valid:
+                    continue
+                value = getattr(settings, attr)
+                if value is None:
+                    continue
+                if isinstance(value, str):
+                    value = value.strip()
                     if not value:
                         continue
-                    if isinstance(value, str):
-                        value = value.strip()
-                    elif attr == "BASE_URL":
-                        try:
-                            if value:
-                                value = value.strip("/")
-                        except Exception:
-                            continue
-                    setattr(cls, attr, value)
+                    if attr == "BASE_URL":
+                        value = value.strip("/")
+                setattr(cls, attr, cls._convert_env_type(attr, value))
 
         for key in ["BOT_TOKEN", "OWNER_ID", "TELEGRAM_API", "TELEGRAM_HASH"]:
             value = getattr(cls, key)

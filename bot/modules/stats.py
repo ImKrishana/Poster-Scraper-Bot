@@ -4,6 +4,7 @@ from re import search as research
 from time import time
 
 from aiofiles.os import path as aiopath
+from niquests import AsyncSession
 from psutil import (
     Process,
     boot_time,
@@ -43,6 +44,36 @@ commands = {
     "python": (["python3", "--version"], r"Python ([\d.]+)"),
     "wzgram": (["uv", "pip", "show", "wzgram"], r"Version: ([\d.]+)"),
 }
+
+
+LATEST_VERSION_TTL = 300
+
+
+async def get_latest_version():
+    cached = bot_cache.get("latest_version")
+    if cached and time() - cached[0] < LATEST_VERSION_TTL:
+        return cached[1]
+    url = (
+        "https://raw.githubusercontent.com/ImKrishana/Poster-Scraper-Bot/"
+        f"{Config.UPSTREAM_BRANCH}/bot/version.py"
+    )
+    version = "N/A"
+    try:
+        async with AsyncSession(timeout=10) as client:
+            response = await client.get(url)
+        if response.status_code == 200:
+            parts = [
+                research(rf'{name}\s*=\s*"([^"]*)"', response.text)
+                for name in ("MAJOR", "MINOR", "PATCH", "STATE")
+            ]
+            if all(parts):
+                major, minor, patch, state = (part.group(1) for part in parts)
+                version = f"v{major}.{minor}.{patch}-{state}"
+    except Exception as e:
+        LOGGER.error(f"Latest version check failed: {e}")
+    if version != "N/A":
+        bot_cache["latest_version"] = (time(), version)
+    return version
 
 
 async def get_stats(event, key="home"):
@@ -114,12 +145,7 @@ async def get_stats(event, key="home"):
                     "git log -1 --pretty=format:'<code>%s</code> <b>By</b> %an'", True
                 )
             )[0]
-        official_v = (
-            await cmd_exec(
-                f"curl -o latestversion.py https://raw.githubusercontent.com/ImKrishana/Poster-Scraper-Bot/{Config.UPSTREAM_BRANCH}/bot/version.py -s && python3 latestversion.py && rm latestversion.py",
-                True,
-            )
-        )[0]
+        official_v = await get_latest_version()
         msg = f"""⌬ <b><i>Repo Statistics :</i></b>
 │
 ┟ <b>Bot Updated :</b> {last_commit}
@@ -198,7 +224,7 @@ async def stats_pages(_, query):
         await query.answer()
         await delete_message(message, message.reply_to_message)
     elif data[2] == "killproc":
-        if data[2] == "systasks" and not await CustomFilters.owner(_, query):
+        if not await CustomFilters.owner(_, query):
             await query.answer("Sorry! You cannot Kill System Tasks!", show_alert=True)
             return
         pid = int(data[3])

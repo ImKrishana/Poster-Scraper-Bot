@@ -23,6 +23,7 @@ _VAR_LIST = [
     "BASE_URL",
     "UPSTREAM_REPO",
     "UPSTREAM_BRANCH",
+    "UPDATE_PKGS",
 ]
 
 
@@ -80,7 +81,7 @@ async def _fetch_db_config(database_url, db_part, collection="config"):
         from pymongo.server_api import ServerApi
     conn = AsyncMongoClient(database_url, server_api=ServerApi("1"))
     try:
-        return await conn.wzmlx.settings[collection].find_one(
+        return await conn.flashmirror.settings[collection].find_one(
             {"_id": db_part}, {"_id": 0}
         )
     except Exception as e:
@@ -164,16 +165,32 @@ def _run_update(upstream_repo, upstream_branch, version):
     )
 
 
-def _update_packages():
-    scall("uv pip install -U -r requirements.txt", shell=True)
-    _LOGGER.info("Successfully Updated all the Packages!")
+def _to_bool(value, default=False):
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return default
+    return str(value).strip().lower() in ("true", "1", "yes")
+
+
+def _update_packages(upgrade):
+    flag = "-U " if upgrade else ""
+    result = scall(f"uv pip install {flag}-r requirements.txt", shell=True)
+    if result == 0:
+        _LOGGER.info(
+            "Successfully Updated all the Packages!"
+            if upgrade
+            else "Requirements are satisfied!"
+        )
+    else:
+        _LOGGER.error("Package installation failed, continuing with installed packages")
 
 
 def _cleanup():
     for d in ["gen_scripts", ".github"]:
         if isdir(d):
             rmtree(d, ignore_errors=True)
-    for f in ["README.md", "LICENSE", "Dockerfile", "docker-compose.yml"]:
+    for f in ["README.md", "Dockerfile", "docker-compose.yml"]:
         if path.exists(f):
             remove(f)
 
@@ -188,10 +205,10 @@ def main():
         exit(1)
     _fetch_config_from_db(config_file, _db_partition_id(bot_token.split(":", 1)[0]))
     upstream_repo = config_file.get("UPSTREAM_REPO", "").strip()
-    upstream_branch = config_file.get("UPSTREAM_BRANCH", "").strip() or "wzv3"
+    upstream_branch = config_file.get("UPSTREAM_BRANCH", "").strip() or "main"
     _run_update(upstream_repo, upstream_branch, version)
     _cleanup()
-    _update_packages()
+    _update_packages(_to_bool(config_file.get("UPDATE_PKGS")))
 
 
 if __name__ == "__main__":

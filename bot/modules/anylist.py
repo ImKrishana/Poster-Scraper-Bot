@@ -267,6 +267,11 @@ def _clip(text, limit):
     return f"{text[:limit]}...." if len(text) > limit else text
 
 
+def _strip_html(text):
+    text = sub(r"<br\s*/?>", "\n", text or "")
+    return sub(r"<[^>]+>", "", text)
+
+
 def anime_fields(media, description_limit=500):
     trailer = media.get("trailer") or {}
     if trailer.get("site") == "youtube" and trailer.get("id"):
@@ -303,7 +308,7 @@ def anime_fields(media, description_limit=500):
         "postup": datetime.fromtimestamp(media["updatedAt"]).strftime("%d %B, %Y")
         if media.get("updatedAt")
         else "",
-        "description": escape(_clip(media.get("description"), description_limit)),
+        "description": escape(_clip(_strip_html(media.get("description")), description_limit)),
         "popularity": media.get("popularity") or "",
         "trending": media.get("trending") or "",
         "favourites": media.get("favourites") or "",
@@ -574,7 +579,7 @@ async def manga_command(_, message):
         lines.append(f"<b>Score</b> → <code>{media['averageScore']}</code>")
     if media.get("genres"):
         lines.append("<b>Genres</b> → " + ", ".join(f"#{escape(g)}" for g in media["genres"]))
-    description = escape(media.get("description") or "").replace("<br>", "")
+    description = escape(_clip(_strip_html(media.get("description")), 500))
     if description:
         lines.append(f"\n<i>{description}</i>")
     buttons = ButtonMaker()

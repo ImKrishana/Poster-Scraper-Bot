@@ -5,8 +5,6 @@ cloudscraper
 fastapi
 gunicorn
 httpx
-imdbinfo
-imdbio
 jinja2
 lxml
 markdown
@@ -25,4 +23,3 @@ tgcrypto
 uvicorn
 uvloop
 wzgram
-niquests

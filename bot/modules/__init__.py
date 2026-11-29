@@ -13,7 +13,6 @@ from .restart import (
 )
 from .poster import poster
 from .tmdb import tmdb
-from .imdb import imdb_search, imdb_callback
 from .search import search, search_cb
 from .anylist import (
     anime_command,
@@ -51,8 +50,6 @@ __all__ = [
     "restart_sessions",
     "poster",
     "tmdb",
-    "imdb_search",
-    "imdb_callback",
     "anime_command",
     "anilist_callback",
     "character_callback",

@@ -15,7 +15,6 @@ def get_bot_commands():
     "Bypass": "• Resolve direct links from supported DDL(s) hosts",
     "Search": "• Find which OTT platforms stream a movie/series/show/anime",
     "Tmdb": "• Fetch movie/TV show posters/info from TMDB",
-    "Imdb": "• Fetch detailed movie/TV information from IMDb",
     "Anime": "• Search AniList anime (e.g. Attack on Titan or MAL ID mal:5114)",
     "Character": "• Search AniList characters (e.g. Satoru Gojo)",
     "Manga": "• Search AniList manga (e.g. Berserk)",

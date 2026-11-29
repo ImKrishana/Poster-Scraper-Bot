@@ -3,14 +3,18 @@ from uvloop import install
 
 install()
 
+from html import escape
 from logging import INFO, WARNING, FileHandler, StreamHandler, basicConfig, getLogger
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 getLogger("httpx").setLevel(WARNING)
 getLogger("aiohttp").setLevel(WARNING)
+
+LOGGER = getLogger(__name__)
 
 app = FastAPI()
 
@@ -28,9 +32,16 @@ basicConfig(
 async def homepage(request: Request):
     return templates.TemplateResponse(request, "landing.html")
 
-@app.exception_handler(Exception)
-async def page_not_found(_, exc):
+@app.exception_handler(StarletteHTTPException)
+async def http_error(_, exc):
     return HTMLResponse(
-        f"<h1>404: Task not found! Mostly wrong input. <br><br>Error: {exc}</h1>",
-        status_code=404,
+        f"<h1>{exc.status_code}: {escape(str(exc.detail))}</h1>",
+        status_code=exc.status_code,
+        headers=getattr(exc, "headers", None),
     )
+
+
+@app.exception_handler(Exception)
+async def server_error(_, exc):
+    LOGGER.error(f"wserver: {exc}", exc_info=exc)
+    return HTMLResponse("<h1>500: Internal Server Error</h1>", status_code=500)
