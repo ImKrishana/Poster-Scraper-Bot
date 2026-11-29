@@ -28,7 +28,6 @@ class Config:
     TIMEZONE = "Asia/Kolkata"
 
     TMDB_ACCESS_TOKEN = ""
-    IMDB_TEMPLATE = ""
     POSTER_API_URL = "https://thezakeapi.vercel.app"
     POSTER_API_TOKEN = "thezake"
     BYPASS_API = "https://thezake.vercel.app"

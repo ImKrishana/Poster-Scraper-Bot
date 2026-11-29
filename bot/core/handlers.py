@@ -158,14 +158,6 @@ async def add_handlers():
 
     TgClient.bot.add_handler(
         MessageHandler(
-            verified(imdb_search),
-            filters=command(BotCommands.ImdbCommand, case_sensitive=True)
-            & CustomFilters.authorized,
-        )
-    )
-
-    TgClient.bot.add_handler(
-        MessageHandler(
             verified(anime_command),
             filters=command(BotCommands.AnimeCommand, case_sensitive=True)
             & CustomFilters.authorized,
@@ -202,10 +194,6 @@ async def add_handlers():
 
     TgClient.bot.add_handler(
         CallbackQueryHandler(character_callback, filters=regex("^cha"))
-    )
-
-    TgClient.bot.add_handler(
-        CallbackQueryHandler(imdb_callback, filters=regex("^imdb"))
     )
 
     TgClient.bot.add_handler(

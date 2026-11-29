@@ -9,7 +9,6 @@ class BotCommands:
         "Search": ["search"],
         "Bypass": ["bypass", "b"],
         "Tmdb": ["poster", "p", "tmdb"],
-        "Imdb": ["imdb"],
         "Anime": ["anime", "anilist"],
         "Character": ["character"],
         "Manga": ["manga"],
